@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Callable
 from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,13 +22,15 @@ class AccountLibraryError(ValueError):
     """The optional provider could not return a complete catalogue."""
 
 
-def load_account_library() -> dict[str, Any]:
+def load_account_library(*, cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
     """Read every page and return the same validated envelope as Chrome."""
     clips: dict[str, Clip] = {}
     cursors: set[str] = set()
     cursor = None
     deadline = monotonic() + _SCAN_TIMEOUT
     while True:
+        if cancelled is not None and cancelled():
+            raise AccountLibraryError("Suno account import was cancelled.")
         page_number = len(cursors) + 1
         timeout = min(_PAGE_TIMEOUT, deadline - monotonic())
         if timeout <= 0:
@@ -42,15 +45,18 @@ def load_account_library() -> dict[str, Any]:
                 if clips.setdefault(clip_id, clip) != clip:
                     raise ValueError
             cursor = page.get("next_cursor")
-            if cursor is None:
-                return {"schema": LIBRARY_SCHEMA, "clips": clips}
-            if not isinstance(cursor, str) or not cursor.strip() or "\0" in cursor or cursor in cursors:
-                raise ValueError
-            cursor.encode("utf-8")
+            if cursor is not None:
+                if not isinstance(cursor, str) or not cursor.strip() or "\0" in cursor or cursor in cursors:
+                    raise ValueError
+                cursor.encode("utf-8")
         except ValueError:
             raise AccountLibraryError(
                 f"Suno returned invalid library data on page {page_number}. {_EXPORT_GUIDANCE}"
             ) from None
+        if cursor is None:
+            if cancelled is not None and cancelled():
+                raise AccountLibraryError("Suno account import was cancelled.")
+            return {"schema": LIBRARY_SCHEMA, "clips": clips}
         cursors.add(cursor)
 
 
@@ -100,9 +106,10 @@ def _normalize(item: object) -> tuple[str, dict[str, Any]]:
     if not isinstance(metadata, dict):
         raise ValueError
 
+    display_name = item.get("display_name")
     candidates = {
         "title": item.get("title"),
-        "artist": item.get("display_name", item.get("handle")),
+        "artist": item.get("handle") if display_name is None else display_name,
         "lyrics": metadata.get("lyrics"),
         "tags": metadata.get("style"),
         "created_at": item.get("created_at"),

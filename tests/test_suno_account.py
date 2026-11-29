@@ -141,3 +141,27 @@ def test_malformed_duplicate_is_rejected_before_value_comparison(cli, valid, inv
 
     with pytest.raises(AccountLibraryError, match="page 1"):
         load_account_library()
+
+
+def test_account_import_cancelled_before_first_request(cli):
+    with pytest.raises(AccountLibraryError, match="was cancelled"):
+        load_account_library(cancelled=lambda: True)
+
+    cli.assert_not_called()
+
+
+@pytest.mark.parametrize("cursor", ["second", None])
+def test_account_import_cancelled_during_read_discards_page(cli, cursor):
+    cancelled = Mock(side_effect=[False, True])
+    cli.return_value = result({"items": [{"id": CLIP_ID}], "next_cursor": cursor})
+
+    with pytest.raises(AccountLibraryError, match="was cancelled"):
+        load_account_library(cancelled=cancelled)
+    cli.assert_called_once()
+
+
+@pytest.mark.parametrize(("display_name", "artist"), [(None, "handle"), ("", ""), ("Artist", "Artist")])
+def test_account_artist_falls_back_to_handle_only_for_null_name(cli, display_name, artist):
+    cli.return_value = result({"items": [{"id": CLIP_ID, "display_name": display_name, "handle": "handle"}]})
+
+    assert parse_library(load_account_library()) == {CLIP_ID: {"artist": artist}}
