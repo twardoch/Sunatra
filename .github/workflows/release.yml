@@ -48,7 +48,7 @@ jobs:
 
       - name: Package (macOS)
         if: runner.os == 'macOS'
-        run: cd dist && zip -r ../${{ matrix.artifact }}.zip Sunatra.app
+        run: ditto -c -k --keepParent dist/Sunatra.app ${{ matrix.artifact }}.zip
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
