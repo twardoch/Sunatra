@@ -72,6 +72,7 @@ class CatalogueWindow:
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.stop = Event()
         self.status = tk.StringVar(value="Import Library JSON to browse your Suno catalogue.")
+        self.credits = tk.StringVar()
         self.search = tk.StringVar()
         self.filter = tk.StringVar(value="All")
         root.title("Sunatra")
@@ -93,6 +94,7 @@ class CatalogueWindow:
                 ("Rescan", self.rescan),
                 ("Export local index", self.export_index),
                 ("Preview tags", self.preview_tags),
+                ("Check download credits", self.check_download_credits),
             )
         ):
             button = ttk.Button(toolbar, text=label, command=action)
@@ -147,6 +149,7 @@ class CatalogueWindow:
         self.details = tk.Text(root, wrap="word", height=7, state="disabled", padx=8, pady=6)
         self.details.grid(row=4, sticky="nsew", padx=8)
         ttk.Label(root, textvariable=self.status, padding=8).grid(row=5, sticky="w")
+        ttk.Label(root, textvariable=self.credits, padding=(8, 0, 8, 8)).grid(row=6, sticky="w")
 
         self.search.trace_add("write", self._refresh)
         self.filter.trace_add("write", self._refresh)
@@ -196,6 +199,17 @@ class CatalogueWindow:
             lambda: _read_account(self.stop.is_set),
             self._load,
         )
+
+    def check_download_credits(self) -> None:
+        from sunatra.suno_account import load_download_credits
+
+        self.credits.set("")
+
+        def complete(credits: int) -> None:
+            self.credits.set(f"Suno download credits remaining: {credits:,}")
+            self.status.set("Review download charges and confirm in Suno.")
+
+        self._background("Checking Suno download credits…", load_download_credits, complete)
 
     def scan_folder(self) -> None:
         folder = filedialog.askdirectory(parent=self.root, mustexist=True)

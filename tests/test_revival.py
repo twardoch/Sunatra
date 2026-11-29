@@ -39,3 +39,20 @@ def test_optional_adapter_uses_the_same_validation_and_cancellation(monkeypatch)
     monkeypatch.setattr("sunatra.suno_account.load_account_library", adapter)
     stop.set()
     assert _read_account(stop.is_set) == {CLIP: {"title": "From adapter"}}
+
+
+def test_credit_check_shows_zero_as_known_balance(monkeypatch):
+    from types import SimpleNamespace
+
+    from sunatra.revival import CatalogueWindow
+
+    monkeypatch.setattr("sunatra.suno_account.load_download_credits", lambda: 0)
+    messages = []
+    window = SimpleNamespace(
+        credits=SimpleNamespace(set=messages.append),
+        status=SimpleNamespace(set=messages.append),
+        _background=lambda label, work, done: done(work()),
+    )
+    CatalogueWindow.check_download_credits(window)
+    assert "Suno download credits remaining: 0" in messages
+    assert "Review download charges and confirm in Suno." in messages
