@@ -40,6 +40,7 @@ uv sync --python 3.14 --extra dev
 uv run pytest
 uv run ruff check .
 node --test chrome_extension/tests/
+uv run --no-project --with playwright --with cryptography python tests/smoke_extension_panel.py
 uv run python -m sunatra
 ./build.py
 ```
@@ -48,4 +49,4 @@ See [build instructions](docs/building.md) for individual artifacts and [the dev
 
 ## License
 
-MIT. Sunatra was originally based on SunoSync by @InternetThot. [License](LICENSE)
+The desktop app is MIT. The Chrome extension carries code adapted from the GPL-3.0 Suno Song Downloader, so the extension is GPL-3.0; see [the notice](chrome_extension/vendor/NOTICE.txt). Sunatra was originally based on SunoSync by @InternetThot. [License](LICENSE)

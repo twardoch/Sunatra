@@ -10,6 +10,9 @@ this_file: DEPENDENCIES.md
 | Mutagen | Read and write tags in MP3, WAV, M4A/MP4 and FLAC files |
 | Google Chrome with Manifest V3 | Library export and local index comparison |
 | `mcx-suno-mcpo` (optional) | Existing authorized, read-only external library import |
+| lamejs (bundled, LGPL) | MP3 encoding in the extension worker |
+| Playwright and Chromium (tests only) | Offline extension smoke test |
+| ffmpeg (tests only) | Synthetic audio for the smoke test |
 | uv | Resolve the lockfile, run the app and build the Python artifacts |
 | pytest, pytest-cov, Ruff, mypy, Node.js | Test, lint and type check |
 | Hatchling and Hatch VCS | Build and derive Python distribution versions from Git tags |
