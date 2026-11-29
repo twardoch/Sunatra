@@ -9,7 +9,12 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
-### Sunatra revival
+## [4.0.0] - 2026-11-29
+
+The revival release: a Python desktop app, a Manifest V3 Chrome extension, and
+credit-free batch downloads in place of the retired Firefox add-on.
+
+### What changed
 - The side panel batch-downloads the player's own streamed audio for one track, a selection or the whole filtered list, without spending Suno download credits. It licenses each song in the signed-in tab, fetches and decrypts the media, and saves it as the original container or as an MP3 320 kbps with a title tag. Per-song progress, failure reasons, a persistent folder and format, and `chrome.downloads` saving replaced the single-track menu handoff, which stays available as **Open in Suno**. Adapted from the Suno Song Downloader; see [chrome_extension/vendor/NOTICE.txt](chrome_extension/vendor/NOTICE.txt).
 - Added a persistent PlaywrightAuthor Chrome for Testing profile from the desktop app, updated the side panel for Suno's current sign-in flow, and added a single-track download control.
 - Replaced the desktop downloader with a Tk app that imports a Suno catalogue, matches local audio by clip UUID, and previews and applies lyrics and metadata changes.
