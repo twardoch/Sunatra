@@ -25,6 +25,9 @@ dev = [
     "mypy>=1.11",
     "pyinstaller>=6.0",
 ]
+browser = [
+    "playwrightauthor>=1.0.27 ; python_full_version >= '3.12'",
+]
 
 [project.gui-scripts]
 sunatra = "sunatra.app:main"

@@ -17,8 +17,9 @@ from mutagen import MutagenError
 from sunatra.catalogue import Clip, read_library, write_local_index
 from sunatra.tagging import LocalAudio, TagUpdate, apply_update, preview_update, scan_audio
 
-GUIDE = """1. In Chrome, open chrome://extensions, enable Developer mode, and choose Load unpacked.
-Select the Sunatra chrome_extension folder. Sign in to Suno in Chrome and open your library.
+GUIDE = """1. Choose Open Suno browser to reuse Sunatra's Chrome for Testing profile.
+Sign in to Suno in that window. If the extension is not installed, open chrome://extensions,
+enable Developer mode and load the Sunatra chrome_extension folder.
 2. Click Sunatra in the Chrome toolbar. Choose Scan Suno library, then Export library JSON.
 3. Import Library JSON here. Scan the folder that contains your Suno audio files.
 If a download has only a title in its filename, identify the track in Suno, select its row
@@ -89,6 +90,7 @@ class CatalogueWindow:
                 ("Export local index", self.export_index),
                 ("Preview tags", self.preview_tags),
                 ("Check download credits", self.check_download_credits),
+                ("Open Suno browser", self.open_suno_browser),
             )
         ):
             button = ttk.Button(toolbar, text=label, command=action)
@@ -195,6 +197,15 @@ class CatalogueWindow:
             "Reading library through the account adapter…",
             lambda: load_account_library(cancelled=self.stop.is_set),
             self._load,
+        )
+
+    def open_suno_browser(self) -> None:
+        from sunatra.browser import open_suno_browser
+
+        self._background(
+            "Opening Sunatra's Chrome for Testing profile…",
+            open_suno_browser,
+            lambda _: self.status.set("Sign in to Suno and open the Sunatra side panel in Chrome for Testing."),
         )
 
     def check_download_credits(self) -> None:
