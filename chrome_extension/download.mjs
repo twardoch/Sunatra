@@ -4,8 +4,27 @@ export async function openSunoDownload(clipId) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(clipId)) {
     throw new Error("Invalid Suno clip ID.");
   }
+  clipId = clipId.toLowerCase();
+  const show = async tabId => {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId }, func: showDownloadMenu, args: [clipId],
+    });
+    return result?.result ?? "song";
+  };
+  const tabs = await chrome.tabs.query({ currentWindow: true, url: "https://suno.com/*" });
+  const libraries = tabs.filter(tab => tab.url && ["/me", "/library"].includes(new URL(tab.url).pathname));
+  const library = libraries.find(tab => tab.active) ?? libraries[0];
+  if (library) {
+    try {
+      await chrome.tabs.update(library.id, { active: true });
+      const opened = await show(library.id);
+      if (opened !== "song") return opened;
+    } catch {
+      // The user may have closed or navigated away from the Library tab.
+    }
+  }
   const url = `https://suno.com/song/${clipId}`;
-  const [existing] = await chrome.tabs.query({ currentWindow: true, url });
+  const existing = tabs.find(tab => tab.url === url);
   const tab = existing
     ? await chrome.tabs.update(existing.id, { active: true })
     : await chrome.tabs.create({ url });
@@ -13,25 +32,30 @@ export async function openSunoDownload(clipId) {
   for (let attempt = 0; attempt < 60; attempt++) {
     if (attempt) await new Promise(resolve => setTimeout(resolve, 250));
     const current = await chrome.tabs.get(tab.id);
-    if (current.status !== "complete") continue;
-    if (current.url !== url) return "song";
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: showDownloadMenu,
-      args: [clipId],
-    });
-    return result?.result ?? "song";
+    if (current.status === "complete" && current.url?.split(/[?#]/, 1)[0] === url) {
+      return show(tab.id);
+    }
   }
   return "song";
 }
 
 export async function showDownloadMenu(clipId) {
-  const expected = `https://suno.com/song/${clipId}`;
+  const path = `/song/${clipId}`;
+  const isLibrary = ["/me", "/library"].includes(location.pathname);
+  if (location.origin !== "https://suno.com" || (!isLibrary && location.pathname !== path)) return "song";
   const visible = element => element.getClientRects().length;
+  const route = location.pathname;
+  const rows = isLibrary ? [...new Set(
+    [...document.querySelectorAll(`a[href="${path}"], a[href="https://suno.com${path}"]`)]
+      .map(link => link.closest("[data-clip-status]"))
+      .filter(row => row && visible(row)),
+  )] : [];
+  if (isLibrary && rows.length !== 1) return "song";
 
   for (let attempt = 0; attempt < 24; attempt++) {
-    if (location.origin + location.pathname !== expected) return "song";
-    const menus = [...document.querySelectorAll('#main-container button[data-context-menu-trigger][aria-haspopup="menu"]')]
+    if (location.pathname !== route) return "song";
+    const scope = isLibrary ? rows[0] : document.querySelector("#main-container");
+    const menus = [...(scope?.querySelectorAll('button[data-context-menu-trigger][aria-haspopup="menu"]') ?? [])]
       .filter(button => !button.disabled && visible(button));
     if (menus.length === 1) {
       const [more] = menus;

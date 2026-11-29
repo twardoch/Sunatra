@@ -11,7 +11,7 @@ test("a download action opens the selected song and prepares Suno's menu", async
     tabs: {
       query: t.mock.fn(async () => []),
       create: t.mock.fn(async () => ({ id: 10 })),
-      get: t.mock.fn(async () => ({ status: "complete", url })),
+      get: t.mock.fn(async () => ({ status: "complete", url: `${url}?source=library` })),
     },
     scripting: { executeScript: t.mock.fn(async () => [{ result: "actions" }]) },
   };
@@ -25,8 +25,24 @@ test("a download action opens the selected song and prepares Suno's menu", async
   }]);
 });
 
+test("an exact track in the open Library uses its menu without creating a tab", async t => {
+  globalThis.chrome = {
+    tabs: {
+      query: async () => [{ id: 5, url: "https://suno.com/me?from=sidebar" }],
+      update: t.mock.fn(async () => ({ id: 5 })),
+      create: t.mock.fn(),
+    },
+    scripting: { executeScript: t.mock.fn(async () => [{ result: "download" }]) },
+  };
+  t.after(() => { delete globalThis.chrome; });
+
+  assert.equal(await openSunoDownload(clip), "download");
+  assert.equal(chrome.tabs.create.mock.callCount(), 0);
+  assert.deepEqual(chrome.scripting.executeScript.mock.calls[0].arguments[0].target, { tabId: 5 });
+});
+
 test("preparing the official menu focuses Download and leaves the command unclicked", async t => {
-  globalThis.location = new URL(url);
+  globalThis.location = new URL("https://suno.com/me");
   let expanded = false;
   const more = {
     getClientRects: () => [{}],
@@ -41,9 +57,12 @@ test("preparing the official menu focuses Download and leaves the command unclic
     click: t.mock.fn(),
   };
   const format = { ...action, textContent: "Download MP3", focus: t.mock.fn(), click: t.mock.fn() };
+  const row = { getClientRects: () => [{}], querySelectorAll: () => [more] };
   globalThis.document = {
     getElementById: () => ({ querySelectorAll: () => [format, action] }),
-    querySelectorAll: () => [more],
+    querySelectorAll: selector => selector.includes(clip)
+      ? [{ closest: () => row }, { closest: () => row }]
+      : [],
   };
   t.after(() => {
     delete globalThis.document;
