@@ -17,3 +17,7 @@ Sunatra uses the Suno clip UUID to identify audio. Check the filename and existi
 ## A song I opened on Suno is still missing
 
 Finish the download on Suno, move the completed file into the scanned folder, export a fresh local index from the desktop app, and load that index in Chrome.
+
+## A panel download fails
+
+Read the reason under the song. **No active Suno session** means the Library tab's sign-in expired: reload the signed-in tab and retry. **No downloadable audio file** means Suno exposes no media for that clip yet. **Saving failed** usually means Downloads is full or the chosen folder is not allowed. Songs that failed stay ticked, so pressing **Download** again retries only them. Closing the Library tab mid-batch fails the songs still waiting.

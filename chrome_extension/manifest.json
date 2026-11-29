@@ -1,11 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Sunatra",
-  "version": "2.1.0",
-  "description": "Export your Suno library and find songs you still need to download.",
+  "version": "2.2.0",
+  "description": "Export your Suno library, find songs you still need, and batch-download them without spending download credits.",
   "minimum_chrome_version": "116",
-  "permissions": ["sidePanel", "scripting", "storage", "unlimitedStorage"],
-  "host_permissions": ["https://suno.com/*"],
+  "permissions": ["sidePanel", "scripting", "storage", "unlimitedStorage", "downloads"],
+  "host_permissions": [
+    "https://suno.com/*",
+    "https://*.suno.com/*",
+    "https://*.suno.ai/*",
+    "https://*.cloudfront.net/*"
+  ],
   "background": { "service_worker": "background.js" },
   "side_panel": { "default_path": "library.html" },
   "action": { "default_title": "Open Sunatra side panel" },

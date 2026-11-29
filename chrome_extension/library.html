@@ -35,6 +35,7 @@
         <div class="list-head">
           <p id="count" aria-live="polite"></p>
           <label><input id="missing" type="checkbox" disabled> Missing only</label>
+          <label><input id="select-all" type="checkbox" disabled> All</label>
         </div>
       </div>
       <ul id="tracks"></ul>
@@ -42,14 +43,25 @@
   </main>
 
   <footer class="dock">
+    <div class="options">
+      <label>Format
+        <select id="format">
+          <option value="original">Original</option>
+          <option value="mp3">MP3 320 kbps</option>
+        </select>
+      </label>
+      <label>Folder <input id="folder" value="Suno" size="8"></label>
+    </div>
+    <ul id="jobs" aria-label="Downloads"></ul>
+    <p id="summary" role="status" hidden></p>
     <div class="download-row">
-      <p id="selection">Select a track</p>
+      <p id="selection">Select tracks</p>
       <button id="download" class="primary" type="button" disabled>Download</button>
     </div>
     <p id="download-status" role="status" hidden></p>
     <div class="dock-links">
-      <a id="open-track" target="_blank" rel="noopener" hidden>Open track ↗</a>
-      <a href="https://help.suno.com/en/articles/2409921" target="_blank" rel="noopener">Batch downloads ↗</a>
+      <button id="open-track" class="link" type="button" disabled>Open in Suno ↗</button>
+      <a href="https://help.suno.com/en/articles/2409921" target="_blank" rel="noopener">Download help ↗</a>
     </div>
   </footer>
 </body>

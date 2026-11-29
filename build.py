@@ -85,10 +85,10 @@ def build_chrome() -> None:
         raise FileNotFoundError(extension / "manifest.json")
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
-    runtime_files = [*extension.glob("*"), *extension.glob("icons/*.png")]
+    runtime_files = [*extension.glob("*"), *extension.glob("icons/*.png"), *extension.glob("vendor/*")]
     with ZipFile(dist / "Sunatra-chrome.zip", "w") as archive:
         for path in sorted(runtime_files):
-            if path.suffix in {".js", ".mjs", ".json", ".html", ".css", ".png"} and path.is_file():
+            if path.suffix in {".js", ".mjs", ".json", ".html", ".css", ".png", ".txt"} and path.is_file():
                 member = ZipInfo(path.relative_to(ROOT).as_posix())
                 member.create_system = 3
                 archive.writestr(member, path.read_bytes())
