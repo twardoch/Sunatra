@@ -47,3 +47,23 @@ def test_duplicate_keys_are_rejected(tmp_path):
     export.write_text(f'{{"schema":"sunatra.library.v1","clips":{{"{CLIP}":{{}},"{CLIP}":{{}}}}}}')
     with pytest.raises(ValueError, match="duplicate"):
         read_library(export)
+
+
+@pytest.mark.parametrize(
+    "cover_url",
+    [
+        "https://user:credential@cdn1.suno.ai/image.png",
+        "https://cdn1.suno.ai/image.png?signature=secret",
+        "https://cdn1.suno.ai/image.png#secret",
+        "https://unrelated.example/image.png",
+        "https://cdn1.suno.ai/audio.mp3",
+    ],
+)
+def test_rejects_cover_urls_outside_public_suno_images(cover_url):
+    with pytest.raises(ValueError, match="Invalid Suno cover URL"):
+        parse_library({"schema": "sunatra.library.v1", "clips": {CLIP: {"cover_url": cover_url}}})
+
+
+def test_accepts_public_suno_cover_url():
+    cover = {"cover_url": "https://cdn1.suno.ai/image_123.png"}
+    assert parse_library({"schema": "sunatra.library.v1", "clips": {CLIP: cover}}) == {CLIP: cover}

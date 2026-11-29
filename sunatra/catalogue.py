@@ -13,6 +13,10 @@ from typing import TypedDict, cast
 LIBRARY_SCHEMA = "sunatra.library.v1"
 LOCAL_SCHEMA = "sunatra.local.v1"
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE | re.ASCII)
+COVER_URL_PATTERN = re.compile(
+    r"https://cdn[0-9]*\.suno\.ai/[a-z0-9_./%-]+\.(?:jpe?g|png|webp|avif)",
+    re.IGNORECASE | re.ASCII,
+)
 TEXT_FIELDS = {"title", "artist", "lyrics", "created_at", "tags", "cover_url", "model"}
 
 
@@ -56,6 +60,8 @@ def _parse_clip(clip_id: str, metadata: object) -> Clip:
             metadata[key].encode("utf-8")
         except UnicodeEncodeError as error:
             raise ValueError(f"Invalid Unicode for {key} on {clip_id}.") from error
+    if "cover_url" in metadata and not COVER_URL_PATTERN.fullmatch(metadata["cover_url"]):
+        raise ValueError(f"Invalid Suno cover URL on {clip_id}.")
     if "duration" in metadata:
         duration = metadata["duration"]
         if (

@@ -144,3 +144,37 @@ def test_preserves_exact_original_id3v1_tag(tmp_path):
     assert apply_update(preview_update(row, {"title": "New track"}))
     assert path.read_bytes()[-128:] == old_tag
     assert _open(path).tags["TIT2"].text == ["New track"]
+
+
+def test_wave_without_audio_data_is_unmatched(tmp_path):
+    path = make_audio(tmp_path / f"{CLIP}.wav")
+    header = bytearray(path.read_bytes()[:36])
+    header[4:8] = (len(header) - 8).to_bytes(4, "little")
+    path.write_bytes(header)
+    [row] = scan_audio(tmp_path)
+    assert row.clip_id is None
+    assert "positive duration" in row.problem
+    assert path.read_bytes() == header
+
+
+@pytest.mark.parametrize("existing_uuid_tag", [True, False])
+def test_legacy_lyrics_slot_is_used_only_for_existing_sunatra_files(tmp_path, existing_uuid_tag):
+    path = make_audio(tmp_path / f"{CLIP}.wav")
+    audio = _open(path)
+    audio.add_tags()
+    if existing_uuid_tag:
+        audio.tags.add(TXXX(encoding=3, desc="SUNO_UUID", text=[CLIP]))
+    audio.tags.add(USLT(encoding=3, lang="eng", desc="", text="Old lyrics"))
+    audio.tags.add(USLT(encoding=3, lang="eng", desc="User notes", text="Keep this"))
+    audio.tags.add(USLT(encoding=3, lang="pol", desc="", text="Keep this too"))
+    audio.save()
+
+    [row] = scan_audio(tmp_path)
+    assert apply_update(preview_update(row, {"lyrics": LYRICS}))
+    tags = _open(path).tags
+    assert tags["USLT::eng"].text == (LYRICS if existing_uuid_tag else "Old lyrics")
+    if not existing_uuid_tag:
+        assert tags["USLT:Sunatra:eng"].text == LYRICS
+    assert tags["USLT:User notes:eng"].text == "Keep this"
+    assert tags["USLT::pol"].text == "Keep this too"
+    assert not preview_update(row, {"lyrics": LYRICS}).fields

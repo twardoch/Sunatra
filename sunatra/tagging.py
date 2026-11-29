@@ -1,6 +1,7 @@
 # this_file: sunatra/tagging.py
 """Match local audio by clip ID and apply verified metadata updates."""
 
+import math
 import os
 import re
 import shutil
@@ -23,10 +24,12 @@ FORMATS: dict[str, type[Audio]] = {".mp3": MP3, ".wav": WAVE, ".wave": WAVE, ".m
 FILENAME_ID = re.compile(rf"(?<![0-9a-f]){UUID_PATTERN.pattern}(?![0-9a-f])", UUID_PATTERN.flags)
 MP4_PREFIX = "----:com.apple.iTunes:"
 ID_TAG = "SUNO_UUID"
+LEGACY_LYRICS = "USLT::eng"
+SUNATRA_LYRICS = "USLT:Sunatra:eng"
 FIELDS = {
     "title": ("TIT2", "\xa9nam", "TITLE"),
     "artist": ("TPE1", "\xa9ART", "ARTIST"),
-    "lyrics": ("USLT:Sunatra:eng", "\xa9lyr", "LYRICS"),
+    "lyrics": (SUNATRA_LYRICS, "\xa9lyr", "LYRICS"),
 }
 CUSTOM_FIELDS = ("created_at", "tags", "cover_url", "model", "duration", "liked")
 
@@ -47,9 +50,11 @@ class TagUpdate:
 
 def _open(path: Path) -> Audio:
     reader = FORMATS[path.suffix.lower()]
-    if reader in (MP3, WAVE):
-        return reader(path, translate=False)
-    return reader(path)
+    audio = reader(path, translate=False) if reader in (MP3, WAVE) else reader(path)
+    info = audio.info
+    if info is None or not math.isfinite(info.length) or info.length <= 0:
+        raise ValueError("No audio with a positive duration was found.")
+    return audio
 
 
 def _clip_id(audio: Audio, path: Path) -> str | None:
@@ -92,6 +97,16 @@ def scan_audio(folder: Path) -> list[LocalAudio]:
 def _field_key(audio: Audio, field: str) -> str:
     index = 0 if isinstance(audio, (MP3, WAVE)) else 1 if isinstance(audio, MP4) else 2
     if field in FIELDS:
+        tags = audio.tags
+        if (
+            field == "lyrics"
+            and isinstance(audio, (MP3, WAVE))
+            and tags is not None
+            and LEGACY_LYRICS in tags
+            and SUNATRA_LYRICS not in tags
+            and any(frame.desc.upper() == ID_TAG for frame in tags.getall("TXXX"))
+        ):
+            return LEGACY_LYRICS
         return FIELDS[field][index]
     name = ID_TAG if field == "clip_id" else f"SUNO_{field.upper()}"
     return (f"TXXX:{name}", MP4_PREFIX + name, name)[index]
@@ -133,7 +148,8 @@ def _set_field(audio: Audio, key: str, value: str) -> None:
     if key.startswith("TXXX:"):
         tags.add(TXXX(encoding=3, desc=key.split(":", 1)[1], text=[value]))
     elif key.startswith("USLT:"):
-        tags.add(USLT(encoding=3, lang="eng", desc="Sunatra", text=value))
+        _, description, language = key.split(":")
+        tags.add(USLT(encoding=3, lang=language, desc=description, text=value))
     elif key in ("TIT2", "TPE1"):
         frame = TIT2 if key == "TIT2" else TPE1
         tags.add(frame(encoding=3, text=[value]))
