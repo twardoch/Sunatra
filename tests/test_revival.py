@@ -1,10 +1,12 @@
 # this_file: tests/test_revival.py
 from threading import Event
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from test_catalogue import CLIP
 from test_tagging import make_audio
 
-from sunatra.revival import _apply, _preview
+from sunatra.revival import CatalogueWindow, _apply, _preview
 from sunatra.tagging import scan_audio
 
 
@@ -27,25 +29,24 @@ def test_preview_cancel_and_rerun(tmp_path):
     assert _preview(rows, clips) == ([], [])
 
 
-def test_optional_adapter_uses_the_same_validation_and_cancellation(monkeypatch):
-    from sunatra.revival import _read_account
-
-    stop = Event()
-
-    def adapter(*, cancelled):
-        assert cancelled()
-        return {"schema": "sunatra.library.v1", "clips": {CLIP: {"title": "From adapter"}}}
-
+def test_optional_import_passes_adapter_clips_directly_to_the_desktop(monkeypatch):
+    clips = {CLIP: {"title": "From adapter"}}
+    adapter = Mock(return_value=clips)
     monkeypatch.setattr("sunatra.suno_account.load_account_library", adapter)
-    stop.set()
-    assert _read_account(stop.is_set) == {CLIP: {"title": "From adapter"}}
+    window = SimpleNamespace(
+        stop=Event(),
+        cancel_button=Mock(),
+        _load=Mock(),
+        _background=lambda label, work, done: done(work()),
+    )
+
+    CatalogueWindow.import_account(window)
+
+    adapter.assert_called_once_with(cancelled=window.stop.is_set)
+    assert window._load.call_args.args[0] is clips
 
 
 def test_credit_check_shows_zero_as_known_balance(monkeypatch):
-    from types import SimpleNamespace
-
-    from sunatra.revival import CatalogueWindow
-
     monkeypatch.setattr("sunatra.suno_account.load_download_credits", lambda: 0)
     messages = []
     window = SimpleNamespace(

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from time import monotonic
 from typing import Any
 
-from sunatra.catalogue import COVER_URL_PATTERN, LIBRARY_SCHEMA, UUID_PATTERN, Clip, _parse_clip, _unique_object
+from sunatra.catalogue import COVER_URL_PATTERN, UUID_PATTERN, Clip, _parse_clip, _unique_object
 
 _EXECUTABLE = "mcx-suno-mcpo"
 _PAGE_TIMEOUT = 30
@@ -21,8 +21,8 @@ class AccountLibraryError(ValueError):
     """The optional provider could not complete a read."""
 
 
-def load_account_library(*, cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
-    """Read every page and return the same validated envelope as Chrome."""
+def load_account_library(*, cancelled: Callable[[], bool] | None = None) -> dict[str, Clip]:
+    """Read every page and return validated clips keyed by Suno ID."""
     clips: dict[str, Clip] = {}
     cursors: set[str] = set()
     cursor = None
@@ -58,7 +58,7 @@ def load_account_library(*, cancelled: Callable[[], bool] | None = None) -> dict
         if cursor is None:
             if cancelled is not None and cancelled():
                 raise AccountLibraryError("Suno account import was cancelled.")
-            return {"schema": LIBRARY_SCHEMA, "clips": clips}
+            return clips
         cursors.add(cursor)
 
 

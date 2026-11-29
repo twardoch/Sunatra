@@ -14,7 +14,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from mutagen import MutagenError
 
-from sunatra.catalogue import Clip, parse_library, read_library, write_local_index
+from sunatra.catalogue import Clip, read_library, write_local_index
 from sunatra.tagging import LocalAudio, TagUpdate, apply_update, preview_update, scan_audio
 
 GUIDE = """1. In Chrome, open chrome://extensions, enable Developer mode, and choose Load unpacked.
@@ -54,12 +54,6 @@ def _apply(updates: list[TagUpdate], stop: Event) -> tuple[int, list[str]]:
         except FILE_ERRORS as error:
             problems.append(f"{update.audio.path} — {error}")
     return changed, problems
-
-
-def _read_account(cancelled: Callable[[], bool]) -> dict[str, Clip]:
-    from sunatra.suno_account import load_account_library
-
-    return parse_library(load_account_library(cancelled=cancelled))
 
 
 class CatalogueWindow:
@@ -192,12 +186,14 @@ class CatalogueWindow:
             self._background("Reading Library JSON…", lambda: read_library(Path(path)), self._load)
 
     def import_account(self) -> None:
+        from sunatra.suno_account import load_account_library
+
         self.stop.clear()
         self.cancel_button.configure(text="Cancel account import")
         self.cancel_button.state(["!disabled"])
         self._background(
             "Reading library through the account adapter…",
-            lambda: _read_account(self.stop.is_set),
+            lambda: load_account_library(cancelled=self.stop.is_set),
             self._load,
         )
 

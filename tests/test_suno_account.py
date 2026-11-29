@@ -7,7 +7,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from sunatra.catalogue import parse_library
 from sunatra.suno_account import AccountLibraryError, load_account_library, load_download_credits
 
 CLIP_ID = "12345678-90ab-4cde-8fab-1234567890ab"
@@ -24,7 +23,7 @@ def result(page):
     return subprocess.CompletedProcess([], 0, json.dumps(page), "")
 
 
-def test_library_follows_empty_pages_and_exports_only_catalogue_fields(cli):
+def test_library_follows_empty_pages_and_returns_only_catalogue_fields(cli):
     item = {
         "id": CLIP_ID.upper(),
         "title": "Étude",
@@ -42,9 +41,7 @@ def test_library_follows_empty_pages_and_exports_only_catalogue_fields(cli):
         result({"items": [item]}),
     ]
 
-    envelope = load_account_library()
-
-    assert parse_library(envelope) == {
+    assert load_account_library() == {
         CLIP_ID: {
             "title": "Étude",
             "artist": "artist",
@@ -110,13 +107,13 @@ def test_cli_failure_reports_guidance_without_private_output(cli, failure, guida
 
 def test_empty_library_is_valid(cli):
     cli.return_value = result({"items": [], "next_cursor": None})
-    assert parse_library(load_account_library()) == {}
+    assert load_account_library() == {}
 
 
 @pytest.mark.parametrize("cover", ["https://cdn2.suno.ai/image.jpg?signature=private", "https://example.org/image.jpg"])
 def test_cover_must_match_shared_catalogue_policy(cli, cover):
     cli.return_value = result({"items": [{"id": CLIP_ID, "cover_image_url": cover}]})
-    assert parse_library(load_account_library()) == {CLIP_ID: {}}
+    assert load_account_library() == {CLIP_ID: {}}
 
 
 def test_scan_deadline_never_starts_the_next_page(cli, monkeypatch):
@@ -165,7 +162,7 @@ def test_account_import_cancelled_during_read_discards_page(cli, cursor):
 def test_account_artist_falls_back_to_handle_only_for_null_name(cli, display_name, artist):
     cli.return_value = result({"items": [{"id": CLIP_ID, "display_name": display_name, "handle": "handle"}]})
 
-    assert parse_library(load_account_library()) == {CLIP_ID: {"artist": artist}}
+    assert load_account_library() == {CLIP_ID: {"artist": artist}}
 
 
 @pytest.mark.parametrize("balance", [0, 12])
