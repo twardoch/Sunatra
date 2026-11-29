@@ -41,23 +41,46 @@ export async function scanLibrary(loadPage, onProgress) {
 
 // Executed in the Suno tab. Chrome serializes this function without its module scope.
 export async function readSunoPage(cursor, deviceId) {
+  const changed = { error: "Your Suno account changed during the scan." };
+  const signedOut = { error: "No active Suno session was available. Open your signed-in Suno Library in this window and reload it." };
+
+  // Suno's current web app uses a native session provider instead of window.Clerk.
+  function activeSession() {
+    let session = null;
+    for (const entry of document.cookie.split(";")) {
+      const cookie = entry.trim();
+      if (!cookie.startsWith("__session=")) continue;
+      try {
+        const token = decodeURIComponent(cookie.slice("__session=".length));
+        const parts = token.split(".");
+        if (parts.length !== 3) continue;
+        const claims = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+        const owner = claims["suno.com/claims/user_id"];
+        const id = claims.sid;
+        if (claims["suno.com/claims/visitor"] === true || typeof owner !== "string" ||
+            typeof id !== "string" || !owner || !id || !Number.isFinite(claims.exp) ||
+            claims.exp <= Date.now() / 1000) continue;
+        const issued = Number.isFinite(claims.iat) ? claims.iat : claims.exp;
+        if (!session || issued > session.issued) session = { token, id, owner, issued };
+      } catch {
+        // A malformed cookie cannot authenticate a request.
+      }
+    }
+    return session;
+  }
+
   try {
-    const session = window.Clerk?.session;
-    const sessionId = session?.id;
-    const clerkUserId = session?.user?.id;
-    const changed = { error: "Your Suno account changed during the scan." };
-    const signedOut = { error: "Sign in to Suno and reload the Library tab." };
-    if (!sessionId || !clerkUserId) return signedOut;
+    if (location.origin !== "https://suno.com") return signedOut;
+    const session = activeSession();
+    if (!session) return signedOut;
+    const { token, id: sessionId, owner } = session;
 
     const sessionIsCurrent = () => {
-      const active = window.Clerk?.session;
-      return active?.id === sessionId && active.user?.id === clerkUserId;
+      const active = activeSession();
+      return active?.id === sessionId && active.owner === owner;
     };
-    const token = await session.getToken();
-    if (!sessionIsCurrent()) return changed;
-    if (!token) return signedOut;
 
-    const request = (path, options) => fetch(`https://studio-api-prod.suno.com${path}`, {
+    const request = (path, options) => fetch(`https://suno.com/a${path}`, {
       ...options,
       headers: {
         authorization: `Bearer ${token}`,
@@ -70,7 +93,7 @@ export async function readSunoPage(cursor, deviceId) {
       redirect: "error",
     });
 
-    // Suno's session read binds its profile ID to the Clerk login used by the feed.
+    // Suno confirms the owner before the session's claims can scope a library read.
     const identity = await request("/api/session/");
     if (!sessionIsCurrent()) return changed;
     if (!identity.ok) {
@@ -80,9 +103,8 @@ export async function readSunoPage(cursor, deviceId) {
     }
     const { user } = await identity.json();
     if (!sessionIsCurrent()) return changed;
-    const owner = user?.id;
-    if (!owner) return signedOut;
-    if (user.clerk_id !== clerkUserId) {
+    if (!user?.id) return signedOut;
+    if (user.id !== owner) {
       return { error: "Suno's session does not match the active account. Reload your Suno Library and try again." };
     }
 

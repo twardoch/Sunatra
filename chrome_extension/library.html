@@ -9,38 +9,48 @@
   <script type="module" src="library-page.mjs"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <img src="icons/icon48.png" alt="" width="44" height="44">
-      <div><h1>Sunatra</h1><p>Suno library</p></div>
-      <a href="https://suno.com/library" target="_blank" rel="noopener">Open Suno Library ↗</a>
-    </header>
+  <header class="top">
+    <img src="icons/icon48.png" alt="" width="28" height="28">
+    <h1>Sunatra</h1>
+    <a href="https://suno.com/me" target="_blank" rel="noopener">Suno Library ↗</a>
+  </header>
 
-    <section class="panel" aria-label="Library files">
-      <div class="controls">
-        <button id="scan" class="primary" type="button">Scan Suno library</button>
-        <button id="export" type="button" disabled>Export library JSON</button>
-        <label class="import">Import local index <input id="index" type="file" accept=".json,application/json"></label>
+  <main>
+    <section class="tools" aria-label="Library files">
+      <div class="actions">
+        <button id="scan" class="primary" type="button">Scan library</button>
+        <button id="export" type="button" disabled>Export JSON</button>
       </div>
-      <p id="scan-status" role="status">Open your signed-in Suno Library in another tab, then start the scan.</p>
-      <p id="index-status" role="status">No local index imported. Export one from the Sunatra desktop app to see which songs are missing.</p>
+      <p id="scan-status" role="status">Sign in to Suno, then scan your library.</p>
+      <details>
+        <summary>Local audio index</summary>
+        <label class="import">Import desktop index <input id="index" type="file" accept=".json,application/json"></label>
+        <p id="index-status" role="status">Export a local index in the Sunatra desktop app to check which tracks are on disk.</p>
+      </details>
     </section>
 
-    <details class="panel">
-      <summary>Download songs in Suno</summary>
-      <p>For one song, open it in Suno and choose <strong>More Actions (…) → Download</strong>. Review any credit confirmation in Suno.</p>
-      <p>For a batch, find the missing songs in your Suno Library or Workspace. Hold Command or Ctrl to select songs, or Shift to select a range. Right-click a selected song, choose <strong>Download All</strong>, then choose the format and review the download in Suno. Suno saves the batch as a ZIP. Extract the files before refreshing your desktop index.</p>
-      <p><a href="https://help.suno.com/en/articles/2409921" target="_blank" rel="noopener">Suno’s download instructions ↗</a></p>
-    </details>
-
-    <section class="panel" aria-label="Library tracks">
-      <div class="controls filters">
-        <input id="search" type="search" placeholder="Search title, artist, or tags" aria-label="Search songs">
-        <label><input id="missing" type="checkbox" disabled> Missing only</label>
+    <section class="catalogue" aria-label="Library tracks">
+      <div class="filters">
+        <input id="search" type="search" placeholder="Find a track" aria-label="Search titles, artists, or tags">
+        <div class="list-head">
+          <p id="count" aria-live="polite"></p>
+          <label><input id="missing" type="checkbox" disabled> Missing only</label>
+        </div>
       </div>
-      <p id="count" aria-live="polite"></p>
       <ul id="tracks"></ul>
     </section>
   </main>
+
+  <footer class="dock">
+    <div class="download-row">
+      <p id="selection">Select a track</p>
+      <button id="download" class="primary" type="button" disabled>Download</button>
+    </div>
+    <p id="download-status" role="status" hidden></p>
+    <div class="dock-links">
+      <a id="open-track" target="_blank" rel="noopener" hidden>Open track ↗</a>
+      <a href="https://help.suno.com/en/articles/2409921" target="_blank" rel="noopener">Batch downloads ↗</a>
+    </div>
+  </footer>
 </body>
 </html>

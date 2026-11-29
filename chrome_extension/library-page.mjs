@@ -1,5 +1,6 @@
 // this_file: chrome_extension/library-page.mjs
 import { parseIndex, readSunoPage, scanLibrary } from "./library.mjs";
+import { openSunoDownload } from "./download.mjs";
 
 const byId = id => document.getElementById(id);
 const scan = byId("scan");
@@ -9,17 +10,30 @@ const missing = byId("missing");
 const search = byId("search");
 const status = byId("scan-status");
 const tracks = byId("tracks");
+const download = byId("download");
+const downloadStatus = byId("download-status");
 
 let library;
 let localIds;
 let scanning = false;
+let selectedId;
+let openingDownload = false;
+
+function renderSelection() {
+  const clip = library?.clips[selectedId];
+  byId("selection").textContent = clip ? clip.title || "Untitled" : "Select a track";
+  download.disabled = !clip || openingDownload;
+  const link = byId("open-track");
+  link.hidden = !clip;
+  if (clip) link.href = `https://suno.com/song/${selectedId}`;
+}
 
 function render() {
   exportButton.disabled = !library || scanning;
   missing.disabled = !localIds;
   byId("index-status").textContent = localIds
-    ? `Local index loaded · ${localIds.size} clip IDs`
-    : "No local index imported. Export one from the Sunatra desktop app to see which songs are missing.";
+    ? `Local index loaded · ${localIds.size} tracks`
+    : "Export a local index in the Sunatra desktop app to check which tracks are on disk.";
 
   const query = search.value.trim().toLowerCase();
   const entries = Object.entries(library?.clips ?? {});
@@ -27,17 +41,29 @@ function render() {
     (!missing.checked || !localIds?.has(id)) &&
     [id, clip.title, clip.artist, clip.tags].some(value => value?.toLowerCase().includes(query)));
   const missingCount = localIds ? entries.filter(([id]) => !localIds.has(id)).length : null;
+  if (selectedId && !visible.some(([id]) => id === selectedId)) selectedId = undefined;
   byId("count").textContent = library
     ? `${visible.length} of ${entries.length} songs${missingCount === null ? "" : ` · ${missingCount} missing from local index`}`
     : "Your scanned songs will appear here.";
   const fragment = document.createDocumentFragment();
   for (const entry of visible) fragment.append(songRow(entry));
   tracks.replaceChildren(fragment);
+  renderSelection();
 }
 
 function songRow([id, clip]) {
   const item = document.createElement("li");
   item.className = "track";
+  const row = document.createElement("label");
+  const pick = document.createElement("input");
+  pick.type = "radio";
+  pick.name = "track";
+  pick.checked = selectedId === id;
+  pick.addEventListener("change", () => {
+    selectedId = id;
+    if (!openingDownload) downloadStatus.hidden = true;
+    renderSelection();
+  });
   const cover = document.createElement(clip.cover_url ? "img" : "span");
   cover.className = "cover";
   if (clip.cover_url) {
@@ -54,17 +80,15 @@ function songRow([id, clip]) {
   const metadata = document.createElement("div");
   metadata.className = "track-meta";
   metadata.dir = "auto";
+  const duration = Number.isFinite(clip.duration) ? Math.floor(clip.duration) : null;
   metadata.textContent = [
-    clip.artist, clip.model, localIds && (localIds.has(id) ? "On disk" : "Missing"),
+    clip.artist, duration === null ? null : `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}`,
+    localIds && (localIds.has(id) ? "On disk" : "Missing"),
   ].filter(Boolean).join(" · ");
   label.append(title, metadata);
-  const link = document.createElement("a");
-  link.textContent = "Open in Suno ↗";
-  link.setAttribute("aria-label", `Open ${title.textContent} in Suno`);
-  link.href = `https://suno.com/song/${id}`;
-  link.target = "_blank";
-  link.rel = "noopener";
-  item.append(cover, label, link);
+  pick.setAttribute("aria-label", title.textContent);
+  row.append(pick, cover, label);
+  item.append(row);
   return item;
 }
 
@@ -75,10 +99,10 @@ scan.addEventListener("click", async () => {
   try {
     await navigator.locks.request("sunatra-library-scan", { ifAvailable: true }, async lock => {
       if (!lock) throw new Error("A library scan is already running in another Sunatra tab.");
-      const sunoTabs = await chrome.tabs.query({ url: "https://suno.com/*" });
-      const suno = sunoTabs.find(tab => tab.url && new URL(tab.url).pathname === "/library")
-        ?? sunoTabs[0];
-      if (!suno) throw new Error("Open and sign in to Suno in another tab, then try again.");
+      const sunoTabs = await chrome.tabs.query({ currentWindow: true, url: "https://suno.com/*" });
+      const libraries = sunoTabs.filter(tab => tab.url && ["/me", "/library"].includes(new URL(tab.url).pathname));
+      const suno = libraries.find(tab => tab.active) ?? libraries[0];
+      if (!suno) throw new Error("Open your signed-in Suno Library in this window, then try again.");
       const deviceId = crypto.randomUUID();
       status.textContent = "Reading the first page from Suno…";
       const completed = await scanLibrary(async cursor => {
@@ -105,6 +129,26 @@ scan.addEventListener("click", async () => {
     scanning = false;
     scan.disabled = false;
     render();
+  }
+});
+
+download.addEventListener("click", async () => {
+  openingDownload = true;
+  renderSelection();
+  downloadStatus.hidden = false;
+  downloadStatus.textContent = "Opening the selected track’s download options in Suno…";
+  try {
+    const opened = await openSunoDownload(selectedId);
+    downloadStatus.textContent = opened === "download"
+      ? "Choose a format and review any credit confirmation in Suno."
+      : opened === "actions"
+        ? "Choose Download in the Suno menu and review any credit confirmation."
+        : "The track is open in Suno. Choose More Actions (…) → Download.";
+  } catch {
+    downloadStatus.textContent = "Could not open the download options. Try again with your Suno Library open.";
+  } finally {
+    openingDownload = false;
+    renderSelection();
   }
 });
 

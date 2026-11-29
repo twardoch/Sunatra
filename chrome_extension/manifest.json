@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sunatra",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Export your Suno library and find songs you still need to download.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "scripting", "storage", "unlimitedStorage"],
