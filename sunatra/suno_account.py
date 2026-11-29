@@ -9,7 +9,7 @@ from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit
 
-from sunatra.catalogue import LIBRARY_SCHEMA, UUID_PATTERN, Clip, _unique_object, parse_library
+from sunatra.catalogue import LIBRARY_SCHEMA, UUID_PATTERN, Clip, _parse_clip, _unique_object
 
 _EXECUTABLE = "mcx-suno-mcpo"
 _PAGE_TIMEOUT = 30
@@ -36,13 +36,9 @@ def load_account_library() -> dict[str, Any]:
         try:
             if not isinstance(page, dict) or not isinstance(page.get("items"), list) or "error" in page:
                 raise ValueError
-            normalized: dict[str, dict[str, Any]] = {}
             for item in page["items"]:
                 clip_id, fields = _normalize(item)
-                if normalized.setdefault(clip_id, fields) != fields:
-                    raise ValueError
-            parsed = parse_library({"schema": LIBRARY_SCHEMA, "clips": normalized})
-            for clip_id, clip in parsed.items():
+                clip = _parse_clip(clip_id, fields)
                 if clips.setdefault(clip_id, clip) != clip:
                     raise ValueError
             cursor = page.get("next_cursor")

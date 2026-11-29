@@ -127,3 +127,17 @@ def test_scan_deadline_never_starts_the_next_page(cli, monkeypatch):
 
     cli.assert_called_once()
     assert cli.call_args.kwargs["timeout"] == 1
+
+
+@pytest.mark.parametrize(
+    ("valid", "invalid"),
+    [
+        ({"metadata": {"duration": 1}}, {"metadata": {"duration": True}}),
+        ({"liked": False}, {"liked": 0}),
+    ],
+)
+def test_malformed_duplicate_is_rejected_before_value_comparison(cli, valid, invalid):
+    cli.return_value = result({"items": [{"id": CLIP_ID, **valid}, {"id": CLIP_ID, **invalid}]})
+
+    with pytest.raises(AccountLibraryError, match="page 1"):
+        load_account_library()
