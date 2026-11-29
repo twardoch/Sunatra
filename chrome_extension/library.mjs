@@ -16,6 +16,7 @@ export async function scanLibrary(loadPage, onProgress) {
   let cursor = null;
   for (let page = 1; ; page += 1) {
     const result = await loadPage(cursor);
+    if (result?.error) throw new Error(result.error);
     if (!Array.isArray(result?.clips) || typeof result.has_more !== "boolean") {
       throw new Error("Suno returned an unexpected library page.");
     }
@@ -42,30 +43,63 @@ export async function scanLibrary(loadPage, onProgress) {
 export async function readSunoPage(cursor, deviceId) {
   try {
     const session = window.Clerk?.session;
-    const owner = JSON.parse(window.localStorage.getItem("session"))?.identity?.id;
-    const token = await session?.getToken();
-    if (!owner || !token) return { error: "Sign in to Suno and reload the Library tab." };
+    const sessionId = session?.id;
+    const clerkUserId = session?.user?.id;
+    const changed = { error: "Your Suno account changed during the scan." };
+    const signedOut = { error: "Sign in to Suno and reload the Library tab." };
+    if (!sessionId || !clerkUserId) return signedOut;
 
-    const response = await fetch("https://studio-api-prod.suno.com/api/feed/v3", {
-      method: "POST",
+    const sessionIsCurrent = () => {
+      const active = window.Clerk?.session;
+      return active?.id === sessionId && active.user?.id === clerkUserId;
+    };
+    const token = await session.getToken();
+    if (!sessionIsCurrent()) return changed;
+    if (!token) return signedOut;
+
+    const request = (path, options) => fetch(`https://studio-api-prod.suno.com${path}`, {
+      ...options,
       headers: {
         authorization: `Bearer ${token}`,
         "content-type": "application/json",
         "device-id": deviceId,
         "browser-token": JSON.stringify({ token: btoa(JSON.stringify({ timestamp: Date.now() })) }),
       },
-      body: JSON.stringify({ cursor, limit: 50, filters: {
-        trashed: "False", user: { presence: "True", userId: owner },
-      } }),
+      cache: "no-store",
       signal: AbortSignal.timeout(20_000),
       redirect: "error",
     });
+
+    // Suno's session read binds its profile ID to the Clerk login used by the feed.
+    const identity = await request("/api/session/");
+    if (!sessionIsCurrent()) return changed;
+    if (!identity.ok) {
+      if (identity.status === 401 || identity.status === 403) return signedOut;
+      if (identity.status === 429) return { error: "Suno rate-limited the scan. Wait before trying again." };
+      return { error: `Suno session request failed (HTTP ${identity.status}).` };
+    }
+    const { user } = await identity.json();
+    if (!sessionIsCurrent()) return changed;
+    const owner = user?.id;
+    if (!owner) return signedOut;
+    if (user.clerk_id !== clerkUserId) {
+      return { error: "Suno's session does not match the active account. Reload your Suno Library and try again." };
+    }
+
+    const response = await request("/api/feed/v3", {
+      method: "POST",
+      body: JSON.stringify({ cursor, limit: 50, filters: {
+        trashed: "False", user: { presence: "True", userId: owner },
+      } }),
+    });
+    if (!sessionIsCurrent()) return changed;
     if (!response.ok) {
       if (response.status === 429) return { error: "Suno rate-limited the scan. Wait before trying again." };
       return { error: `Suno library request failed (HTTP ${response.status}).` };
     }
 
     const { clips: raw, has_more, next_cursor } = await response.json();
+    if (!sessionIsCurrent()) return changed;
     if (!Array.isArray(raw)) return { error: "Suno returned an unexpected library page." };
     const clips = [];
     for (const clip of raw) {
@@ -95,7 +129,10 @@ export async function readSunoPage(cursor, deviceId) {
       if (clip.reaction?.reaction_type === "L" || clip.vote === "up") item.liked = true;
       clips.push(item);
     }
-    const account = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(deviceId + owner));
+    const account = await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode(JSON.stringify([deviceId, sessionId, owner])),
+    );
+    if (!sessionIsCurrent()) return changed;
     return { clips, has_more, next_cursor, account: btoa(String.fromCharCode(...new Uint8Array(account))) };
   } catch {
     return { error: "Could not read the Suno library. Reload your signed-in Suno tab and try again." };

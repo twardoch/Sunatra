@@ -5,6 +5,9 @@ import { parseIndex, readSunoPage, scanLibrary } from "../library.mjs";
 
 const first = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const owner = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const clerkUser = "fixture-clerk-user";
+const session = { id: "fixture-session", user: { id: clerkUser }, getToken: async () => "fixture-token" };
 
 test("all pages are merged by clip ID, with cumulative progress", async () => {
   const pages = new Map([
@@ -42,23 +45,25 @@ test("the local index accepts UUIDs only and distinguishes an empty inventory", 
 
 test("the in-page request scopes the feed to the owner and strips raw metadata and credentials", async t => {
   globalThis.window = {
-    localStorage: { getItem: () => '{"identity":{"id":"owner"}}' },
-    Clerk: { session: { getToken: async () => "fixture-token" } },
+    Clerk: { session },
   };
   t.after(() => { delete globalThis.window; });
 
   const raw = [{
-    id: first.toUpperCase(), user_id: "owner", title: "Étude", display_name: "Artist",
+    id: first.toUpperCase(), user_id: owner, title: "Étude", display_name: "Artist",
     created_at: "2026-11-29", model_name: "v6", is_liked: false,
     cover_image_url: "https://cdn1.suno.ai/cover.png",
     metadata: { prompt: "Lyrics", tags: "jazz", duration: 0 },
     audio_url: "https://example.invalid/stream.m4a", token: "fixture-token",
   }, { id: second, user_id: "other" }];
   t.mock.method(globalThis, "fetch", (url, options) => {
-    assert.equal(url, "https://studio-api-prod.suno.com/api/feed/v3");
     assert.equal(options.headers.authorization, "Bearer fixture-token");
+    if (url.endsWith("/api/session/")) {
+      return Response.json({ user: { id: owner, clerk_id: clerkUser, email: "private@example.invalid" } });
+    }
+    assert.equal(url, "https://studio-api-prod.suno.com/api/feed/v3");
     assert.deepEqual(JSON.parse(options.body).filters, {
-      trashed: "False", user: { presence: "True", userId: "owner" },
+      trashed: "False", user: { presence: "True", userId: owner },
     });
     return new Response(JSON.stringify({ clips: raw, has_more: false, next_cursor: null }));
   });
@@ -69,5 +74,55 @@ test("the in-page request scopes the feed to the owner and strips raw metadata a
     id: first, title: "Étude", artist: "Artist", created_at: "2026-11-29", model: "v6",
     liked: false, cover_url: "https://cdn1.suno.ai/cover.png", lyrics: "Lyrics", tags: "jazz", duration: 0,
   }]);
-  assert.doesNotMatch(JSON.stringify(result), /fixture-token|audio_url|user_id|owner/);
+  assert.doesNotMatch(JSON.stringify(result), /fixture-token|audio_url|user_id|cccccccc|private@example|fixture-clerk-user|fixture-session/);
 });
+
+test("an authoritative session for a different user rejects even a one-page scan", async t => {
+  globalThis.window = { Clerk: { session } };
+  t.after(() => { delete globalThis.window; });
+  const request = t.mock.method(globalThis, "fetch", () =>
+    Response.json({ user: { id: owner, clerk_id: "other-clerk-user" } }));
+  const result = await readSunoPage(null, "fixture-device");
+  assert.match(result.error, /session does not match/);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+for (const switchDuring of ["token", "final response"]) {
+  test(`switching accounts during the ${switchDuring} keeps the previous export`, async t => {
+    const oldLibrary = { schema: "sunatra.library.v1", clips: { [first]: { title: "Saved" } } };
+    let saved = oldLibrary;
+    let currentCursor = null;
+    const switchAccount = () => {
+      window.Clerk.session = { id: "another-session", user: { id: "other-clerk-user" } };
+    };
+    globalThis.window = { Clerk: { session: {
+      ...session,
+      getToken: async () => {
+        if (currentCursor && switchDuring === "token") switchAccount();
+        return "fixture-token";
+      },
+    } } };
+    t.after(() => { delete globalThis.window; });
+    t.mock.method(globalThis, "fetch", (url, options) => {
+      if (url.endsWith("/api/session/")) {
+        return Response.json({ user: { id: owner, clerk_id: clerkUser } });
+      }
+      const { cursor } = JSON.parse(options.body);
+      if (!cursor) return Response.json({ clips: [], has_more: true, next_cursor: "last" });
+      return {
+        ok: true,
+        json: async () => {
+          switchAccount();
+          return { clips: [], has_more: false };
+        },
+      };
+    });
+    await assert.rejects(async () => {
+      saved = await scanLibrary(cursor => {
+        currentCursor = cursor;
+        return readSunoPage(cursor, "fixture-device");
+      }, () => {});
+    }, /account changed/);
+    assert.strictEqual(saved, oldLibrary);
+  });
+}

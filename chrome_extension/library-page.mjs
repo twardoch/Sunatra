@@ -91,7 +91,6 @@ scan.addEventListener("click", async () => {
         }).catch(() => {
           throw new Error("Could not reach the Suno tab. Reopen your Suno Library and try again.");
         });
-        if (injection?.result?.error) throw new Error(injection.result.error);
         return injection?.result;
       }, (page, count) => {
         status.textContent = `Scanning · page ${page} · ${count} unique songs`;
