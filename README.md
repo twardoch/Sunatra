@@ -1,138 +1,45 @@
+---
+this_file: README.md
+---
+
 # Sunatra
 
-**Your World, Your Music. Seamlessly Synced.**
+Sunatra pairs a Chrome extension that exports your Suno library with a desktop app that matches and tags audio you already have. It is an unofficial tool for [Suno](https://suno.com).
 
-[![CI](https://github.com/twardoch/Sunatra/actions/workflows/ci.yml/badge.svg)](https://github.com/twardoch/Sunatra/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/twardoch/Sunatra?sort=semver)](https://github.com/twardoch/Sunatra/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+## Set up
 
-Sunatra is a cross-platform desktop app for your [Suno](https://suno.com) AI music
-library: a bulk downloader, a rich music library with playback, a prompt vault, and
-companion browser extensions for one-click authentication — in one application.
+- From a revival release, extract the desktop archive for your OS and the separate `Sunatra-chrome.zip`. Open the desktop app. To run from a source checkout instead, install [uv](https://docs.astral.sh/uv/) and run `uv run --python 3.14 python -m sunatra` from the checkout.
+- In Chrome 116 or later, go to `chrome://extensions/`, turn on **Developer mode**, and choose **Load unpacked**. Select the extracted `chrome_extension` folder, or that folder in the source checkout.
+- Sign in at `suno.com` as usual. Open Sunatra from the Chrome toolbar to show its side panel while the Suno tab is available.
 
-> Sunatra is the actively maintained successor to *SunoSync*. It is an unofficial tool
-> and is not affiliated with Suno AI.
+## Export, match, and tag
 
-**Documentation:** [twardoch.github.io/Sunatra](https://twardoch.github.io/Sunatra) —
-install, account setup, browser extension, library filters, building from source, and FAQ.
+1. Scan your library in the extension. When the scan completes, save the library JSON. It contains clip IDs and available metadata, including lyrics.
+2. In the desktop app, import the JSON and select the folder containing your audio. Sunatra matches files by the UUID in a supported tag or filename. Files with ambiguous identities stay out of tagging. If Suno saved a title-only filename, verify which clip it is, copy the ID from the desktop catalogue, append the ID to the filename before its extension, and rescan.
+3. Preview the tag changes and apply them when ready. Supported formats are MP3, WAV, M4A/MP4 and FLAC. The original audio and unrelated tags are preserved during successful updates.
+4. Export the desktop app's local index and import it into the extension. Use the missing filter to find songs absent from that scan of your files.
+5. Open a missing song on Suno, use its **Download** menu, and confirm any credit charge on Suno. Save completed files into your audio folder, rescan it in Sunatra, and refresh the extension's local index. [Suno download help](https://help.suno.com/en/articles/2409921)
 
-## Features
+The full library JSON may include private song titles and lyrics. Share it only with people you intend to give that information to. The local index contains clip IDs.
 
-- **Smart downloader** — bulk-download your whole Suno library; filter by Liked, Public,
-  Trash, Uploads, Covers, Personas and more; choose **MP3** or lossless **WAV**.
-- **Metadata embedding** — Title, Artist, Lyrics, Cover Art, the Suno `UUID`, and the
-  original **Suno creation date** are written into the audio tags.
-- **Music library** — dark-themed browser with clean titles, Like/Star/Trash tagging,
-  and a stats dashboard.
-- **Two-stage flow** — new tracks land in a **Downloads** folder, then get promoted to
-  your **Library**. A manifest tracks every UUID so re-runs only fetch what's new.
-- **Prompt vault** — save and one-click-copy your best prompts.
-- **Browser extensions** — Chrome and Firefox companions auto-sync your Suno session
-  token to the app (no manual cookie copying).
+The desktop **Import via account adapter** action is optional. It reads the library through an existing, authorized `mcx-suno-mcpo` installation on your PATH. Use the Chrome export if the external reader is unavailable.
 
-## Install
+## Upgrading from Sunatra 3.1
 
-Pre-built executables for **Windows, macOS, and Linux** are published on the
-[Releases page](https://github.com/twardoch/Sunatra/releases/latest).
-
-| OS | Download | Notes |
-|----|----------|-------|
-| Windows | `Sunatra-windows.zip` → `Sunatra.exe` | Some antivirus may flag unsigned indie builds. |
-| macOS | `Sunatra-macos.zip` → `Sunatra.app` | Right-click → Open the first time (unsigned). |
-| Linux | `Sunatra-linux.zip` → `Sunatra` | `chmod +x Sunatra` then run. |
-
-**Audio engine:** Sunatra plays audio through [VLC](https://www.videolan.org/), which
-must be installed on your system (it is not bundled).
-
-## Connect your Suno account
-
-- **Easy (recommended):** install the Sunatra browser extension (see below). It detects
-  when Sunatra is running and syncs your session token automatically.
-- **Manual:** in the app click *Get Token*, log in to suno.com, open DevTools →
-  Application → Cookies, and copy the `__client` cookie.
-
-### Browser extension
-
-**Chrome / Edge / Chromium:** `chrome://extensions/` → enable Developer Mode →
-*Load unpacked* → select the `chrome_extension/` folder.
-
-**Firefox (121+):** `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* →
-select `firefox_extension/manifest.json`. (Temporary add-ons are removed when Firefox
-closes; a signed build is planned.)
-
-## Run from source
-
-Requires [**uv**](https://docs.astral.sh/uv/), **git**, and **VLC** (Python is managed
-by uv).
-
-```bash
-git clone https://github.com/twardoch/Sunatra.git
-cd Sunatra
-uv run python -m sunatra      # syncs deps and launches the app
-```
-
-Sunatra is a proper Python package (`sunatra/`) — there is no loose `main.py`. The app
-runs as `python -m sunatra`, or as the `sunatra` command once installed.
-
-## Install locally
-
-```bash
-./install.py        # builds the wheel and installs it as a uv tool -> `sunatra` command
-```
-
-## Build executables
-
-A single uv-driven build script produces both deliverables into `dist/`:
-
-```bash
-./build.py            # wheel + sdist (uv build) AND a standalone app (PyInstaller)
-./build.py --wheel    # just the Python distribution
-./build.py --exe      # just the standalone app
-```
-
-The standalone is a one-file binary on Windows/Linux and a `.app` bundle on macOS.
-
-## Versioning & releases
-
-Sunatra uses **semantic-version git tags** via `hatch-vcs`; the running version is derived
-from the latest tag (`sunatra/_version.py` is generated at build time and is not
-committed). Pushing a `vX.Y.Z` tag triggers the GitHub Actions release workflow, which
-builds executables for all three platforms and attaches them to a GitHub Release.
-
-```bash
-./publish.py        # uvx gitnextver (bump+tag) -> uv build -> uv publish (PyPI)
-```
+The revival retires the Firefox add-on, browser-to-desktop token transfer, direct bulk downloader, built-in player, prompt vault and legacy background integrations. Keep any old configuration or prompt files you need for reference. To bring forward existing downloads, select their folder and run the matching workflow. A legacy `SUNO_UUID` tag or an ID in the filename can identify the file.
 
 ## Development
 
 ```bash
-uv sync --extra dev
-uv run ruff check .                 # lint
-uv run pytest                       # tests
-uv run python -m compileall sunatra
+uv run --extra dev pytest
+uv run --extra dev ruff check .
+node --test chrome_extension/tests/
+uv run python -m sunatra
+./build.py
 ```
 
-CI runs lint, a syntax check, and the test suite on Windows, macOS, and Linux (all via uv)
-for every push and pull request.
-
-### Project layout
-
-```text
-sunatra/                  # the application package — run: python -m sunatra
-├── app.py                #   SunatraApp + main() entry point
-├── core/                 #   downloader, manifest (dedupe), config, utils, app identity
-├── services/             #   token server, updater, media keys, Discord, telemetry
-├── ui/                   #   CustomTkinter tabs and widgets
-└── assets/  resources/   #   bundled icons & splash (package data)
-build.py                  # build wheel/sdist + standalone app (uv + PyInstaller)
-publish.py                # bump tag + build + uv publish to PyPI
-install.py                # build wheel + uv tool install (the `sunatra` command)
-chrome_extension/  firefox_extension/   # companion MV3 token-sync extensions
-tests/                    # pytest suite
-```
+See [build instructions](docs/building.md) for individual artifacts and [the developer guide](CLAUDE.md) for the file exchange and source layout.
 
 ## License
 
-See [LICENSE](LICENSE). Created by the Sunatra contributors; originally based on SunoSync
-by @InternetThot. Sunatra is unofficial and not affiliated with Suno AI.
+MIT. Sunatra was originally based on SunoSync by @InternetThot. [License](LICENSE)

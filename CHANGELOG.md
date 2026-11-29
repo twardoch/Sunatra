@@ -1,3 +1,7 @@
+---
+this_file: CHANGELOG.md
+---
+
 # Changelog
 
 All notable changes to this project are documented here. This project adheres to
@@ -5,7 +9,15 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
-### Docs site, type hints & mypy-clean
+### Sunatra revival
+- Replaced the desktop downloader with a Tk app that imports a Suno catalogue, matches local audio by clip UUID, and previews and applies lyrics and metadata changes.
+- Replaced browser token transfer with a Chrome side panel for library export, local index comparison, and a handoff to Suno’s own download menu. Added an optional import through the existing read-only Suno account CLI.
+- Retired the Firefox add-on, built-in player, prompt vault, and legacy background services. The revival uses existing audio files through folder scanning and leaves legacy data files on disk.
+- Kept both desktop entry points. Added a reproducible Chrome extension ZIP to the release build and included the unpacked extension in the source distribution.
+
+### Pre-revival development
+
+#### Docs site, type hints & mypy-clean
 - Added a **Just-the-Docs documentation site** under `docs/` (GitHub Pages): home,
   install (per-OS binary table), account setup (extension vs. manual cookie), browser
   extension setup, library-filter reference, build-from-source, and an FAQ (antivirus
@@ -15,7 +27,7 @@ All notable changes to this project are documented here. This project adheres to
   is now clean across all 33 modules.
 - Added `docs/assets/icon.png` — a single-line project mark.
 
-### Package restructure + uv tooling
+#### Package restructure + uv tooling
 - **Eliminated the root `main.py`.** All code now lives in a single importable
   `sunatra/` package (`core`, `services`, `ui` moved under it; `assets`/`resources`
   became package data). The app runs as `python -m sunatra` or the `sunatra` command;

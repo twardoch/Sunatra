@@ -26,17 +26,17 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: Install Tk runtime (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y python3-tk
 
       - name: Sync project (with dev tools)
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev
 
       - name: Show resolved version
-        run: uv run python -c "import sunatra.core.version as v; print('Building Sunatra', v.__version__)"
+        run: uv run python -c "import sunatra._version as v; print('Building Sunatra', v.__version__)"
 
       - name: Build deliverables (wheel + standalone)
         run: uv run python build.py
@@ -53,6 +53,13 @@ jobs:
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: cd dist && zip -r ../${{ matrix.artifact }}.zip Sunatra
+
+      - name: Attach Chrome extension
+        if: runner.os == 'Linux'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Sunatra-chrome.zip
+          fail_on_unmatched_files: true
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
@@ -76,7 +83,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: Build wheel + sdist
         run: uv build
