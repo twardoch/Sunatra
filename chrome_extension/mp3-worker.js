@@ -1,6 +1,7 @@
 // this_file: chrome_extension/mp3-worker.js
 // MP3 encoder worker. A classic worker, because lame.min.js is a plain script
-// that defines the global `lamejs`.
+// that defines the global `lamejs`. Adapted from the Suno Song Downloader;
+// see vendor/NOTICE.txt for the LAME and adaptation notices.
 importScripts("vendor/lame.min.js");
 
 const BLOCK = 1152 * 32; // whole MP3 frames per encode call

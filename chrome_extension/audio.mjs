@@ -4,7 +4,7 @@
  * needs a page, so this runs in the side panel); LAME then encodes it in a
  * worker so the panel stays responsive.
  *
- * Adapted from the GPL-3.0 Suno Song Downloader; see LICENSE-NOTICE.md.
+ * Adapted from the Suno Song Downloader; see vendor/NOTICE.txt.
  */
 
 const DECODE_SAMPLE_RATE = 48000; // Suno streams Opus, which is natively 48 kHz

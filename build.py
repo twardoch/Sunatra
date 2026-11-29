@@ -86,7 +86,12 @@ def build_chrome() -> None:
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     runtime_files = [*extension.glob("*"), *extension.glob("icons/*.png"), *extension.glob("vendor/*")]
+    licenses = {"chrome_extension/LICENSE": ROOT / "LICENSE"}
     with ZipFile(dist / "Sunatra-chrome.zip", "w") as archive:
+        for name, path in licenses.items():
+            member = ZipInfo(name)
+            member.create_system = 3
+            archive.writestr(member, path.read_bytes())
         for path in sorted(runtime_files):
             if path.suffix in {".js", ".mjs", ".json", ".html", ".css", ".png", ".txt"} and path.is_file():
                 member = ZipInfo(path.relative_to(ROOT).as_posix())

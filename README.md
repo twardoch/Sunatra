@@ -49,4 +49,4 @@ See [build instructions](docs/building.md) for individual artifacts and [the dev
 
 ## License
 
-The desktop app is MIT. The Chrome extension carries code adapted from the GPL-3.0 Suno Song Downloader, so the extension is GPL-3.0; see [the notice](chrome_extension/vendor/NOTICE.txt). Sunatra was originally based on SunoSync by @InternetThot. [License](LICENSE)
+MIT, like the rest of Sunatra. The Chrome extension carries code from the Milestone Suno Song Downloader by DrSaeedHub, reused with the author's permission; see [the notice](chrome_extension/vendor/NOTICE.txt). Sunatra was originally based on SunoSync by @InternetThot. [License](LICENSE)

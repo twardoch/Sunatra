@@ -13,7 +13,7 @@
  * secret -> SHA-256 -> KEK --(AES-GCM, aad=clip id)--> content key + base IV
  * file --(AES-128-CTR, key=content key, counter=base IV)--> Opus/MP4 audio
  *
- * Adapted from the GPL-3.0 Suno Song Downloader; see LICENSE-NOTICE.md.
+ * Adapted from the Suno Song Downloader; see vendor/NOTICE.txt.
  */
 
 const encoder = new TextEncoder();
