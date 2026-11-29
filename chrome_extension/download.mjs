@@ -78,7 +78,10 @@ export async function showDownloadMenu(clipId) {
         }
         return download.getAttribute("aria-expanded") === "true" ? "download" : "actions";
       }
-      more.click();
+      // Suno's closed menu trigger listens for mousedown.
+      more.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (more.getAttribute("aria-expanded") !== "true") more.click();
     }
     await new Promise(resolve => setTimeout(resolve, 250));
   }

@@ -43,11 +43,13 @@ test("an exact track in the open Library uses its menu without creating a tab", 
 
 test("preparing the official menu focuses Download and leaves the command unclicked", async t => {
   globalThis.location = new URL("https://suno.com/me");
+  globalThis.MouseEvent = Event;
   let expanded = false;
   const more = {
     getClientRects: () => [{}],
     getAttribute: name => name === "aria-expanded" ? String(expanded) : null,
-    click: t.mock.fn(() => { expanded = true; }),
+    dispatchEvent: t.mock.fn(event => { expanded = event.type === "mousedown"; }),
+    click: t.mock.fn(),
   };
   const action = {
     textContent: "Download",
@@ -67,11 +69,13 @@ test("preparing the official menu focuses Download and leaves the command unclic
   t.after(() => {
     delete globalThis.document;
     delete globalThis.location;
+    delete globalThis.MouseEvent;
   });
 
   assert.equal(await showDownloadMenu("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"), "song");
   assert.equal(await showDownloadMenu(clip), "actions");
-  assert.equal(more.click.mock.callCount(), 1);
+  assert.equal(more.dispatchEvent.mock.callCount(), 1);
+  assert.equal(more.click.mock.callCount(), 0);
   assert.equal(action.focus.mock.callCount(), 1);
   assert.equal(action.click.mock.callCount(), 0);
   assert.equal(format.focus.mock.callCount(), 0);
