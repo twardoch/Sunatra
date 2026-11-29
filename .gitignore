@@ -52,6 +52,10 @@ Suno_Browser_Profile/
 *.log
 *.txt
 
+# Bundled license/notice files must ship even though *.txt is ignored
+!chrome_extension/vendor/NOTICE.txt
+!chrome_extension/vendor/lamejs-LICENSE.txt
+
 # Build artifacts
 build/
 dist/

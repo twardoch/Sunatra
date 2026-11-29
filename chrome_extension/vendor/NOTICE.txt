@@ -1,0 +1,18 @@
+Sunatra's Chrome extension includes code adapted from
+"Suno Song Downloader" by DrSaeedHub (GPL-3.0):
+https://github.com/DrSaeedHub/Suno-Song-Downloader
+
+The author gave permission to reuse that code in Sunatra under the MIT
+license, so the extension ships under MIT like the rest of Sunatra. The
+original project remains GPL-3.0 for its own distribution.
+
+Adapted files (kept close to the original, with the Sunatra names and
+call sites):
+
+  crypto.mjs       license unwrapping, AES-128-CTR decryption, format sniffing
+  audio.mjs        MP3 decoding and ID3 title tag
+  mp3-worker.js    LAME encoding worker
+  vendor/lame.min.js  lamejs, the LAME MP3 encoder in JavaScript
+
+lamejs keeps its own LGPL license, independent of the MIT licensing above;
+see vendor/lamejs-LICENSE.txt.
