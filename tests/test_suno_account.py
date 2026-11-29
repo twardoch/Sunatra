@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from sunatra.catalogue import parse_library
-from sunatra.suno_account import AccountLibraryError, load_account_library
+from sunatra.suno_account import AccountLibraryError, load_account_library, load_download_credits
 
 CLIP_ID = "12345678-90ab-4cde-8fab-1234567890ab"
 
@@ -108,13 +108,14 @@ def test_cli_failure_reports_guidance_without_private_output(cli, failure, guida
     assert "private" not in str(error.value)
 
 
-def test_empty_library_is_valid_and_signed_cover_does_not_escape(cli):
+def test_empty_library_is_valid(cli):
     cli.return_value = result({"items": [], "next_cursor": None})
     assert parse_library(load_account_library()) == {}
 
-    cli.return_value = result(
-        {"items": [{"id": CLIP_ID, "cover_image_url": "https://cdn2.suno.ai/image.jpg?signature=private"}]}
-    )
+
+@pytest.mark.parametrize("cover", ["https://cdn2.suno.ai/image.jpg?signature=private", "https://example.org/image.jpg"])
+def test_cover_must_match_shared_catalogue_policy(cli, cover):
+    cli.return_value = result({"items": [{"id": CLIP_ID, "cover_image_url": cover}]})
     assert parse_library(load_account_library()) == {CLIP_ID: {}}
 
 
@@ -165,3 +166,26 @@ def test_account_artist_falls_back_to_handle_only_for_null_name(cli, display_nam
     cli.return_value = result({"items": [{"id": CLIP_ID, "display_name": display_name, "handle": "handle"}]})
 
     assert parse_library(load_account_library()) == {CLIP_ID: {"artist": artist}}
+
+
+@pytest.mark.parametrize("balance", [0, 12])
+def test_reads_only_the_download_credit_balance(cli, balance):
+    cli.return_value = result(
+        {
+            "suno_account": {"download_credits_remaining": balance, "credits_remaining": 100},
+            "visuals": {"credits_remaining": 100},
+        }
+    )
+
+    assert load_download_credits() == balance
+    assert cli.call_args.args[0] == ["mcx-suno-mcpo", "account-usage"]
+    assert cli.call_args.kwargs["timeout"] == 30
+    assert cli.call_args.kwargs["env"]["CLITW_MCP_NONINTERACTIVE"] == "1"
+
+
+@pytest.mark.parametrize("balance", [None, True, -1, 4.0, "4"])
+def test_download_credit_balance_rejects_invalid_types_and_negative_values(cli, balance):
+    cli.return_value = result({"suno_account": {"download_credits_remaining": balance}})
+
+    with pytest.raises(AccountLibraryError, match="valid download credit balance"):
+        load_download_credits()
