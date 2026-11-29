@@ -100,8 +100,9 @@ class CatalogueWindow:
             button = ttk.Button(toolbar, text=label, command=action)
             button.grid(row=index // 4, column=index % 4, sticky="ew", padx=2, pady=2)
             self.buttons.append(button)
+        guide_row, guide_column = divmod(len(self.buttons), 4)
         ttk.Button(toolbar, text="Start guide", command=self.show_guide).grid(
-            row=1, column=2, sticky="ew", padx=2, pady=2
+            row=guide_row, column=guide_column, sticky="ew", padx=2, pady=2
         )
 
         filters = ttk.Frame(root, padding=(8, 0, 8, 4))
