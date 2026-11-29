@@ -25,7 +25,13 @@ Build artifacts into `dist/`.
 ./build.py --chrome   # unpacked Chrome extension ZIP
 ```
 
-Use `./install.py` to build and install the `sunatra` command locally.
+On macOS or Linux, build and install the `sunatra` command with the recommended Python version.
+
+```bash
+UV_PYTHON=3.14 ./install.py
+```
+
+To install an existing wheel on any supported platform, run `uv tool install --python 3.14 <wheel-path>`.
 
 The standalone app is a `.app` on macOS and a one-file executable on Windows and Linux. The source distribution includes the Chrome extension. Extract the ZIP to load the extension directly.
 

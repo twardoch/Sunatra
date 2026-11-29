@@ -12,7 +12,7 @@ The revival feeds a UUID-keyed catalogue from Chrome into a Tk desktop app. A se
 
 Processing stays within the issue 202 download constraints. The browser hands off to Suno's song page. Users complete and confirm the download on Suno, and the next local scan determines whether the file is present.
 
-The optional desktop account import uses the pre-existing `mcx-suno-mcpo library-list` read command in noninteractive mode. It supplies the same catalogue schema as the Chrome export. The Chrome export remains available without this CLI.
+The optional desktop account import uses the pre-existing `mcx-suno-mcpo library-list` read command in noninteractive mode. It supplies the same catalogue schema as the Chrome export. The Chrome export remains available without this CLI. The desktop credit check uses the adapter’s read-only account request and displays `download_credits_remaining`. Suno’s song page handles download confirmation.
 
 ## Verification
 

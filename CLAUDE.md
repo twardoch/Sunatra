@@ -22,8 +22,9 @@ The Chrome extension works with a signed-in Suno tab. The desktop application wo
 ## Checks and builds
 
 ```bash
-uv run --extra dev pytest
-uv run --extra dev ruff check .
+uv sync --python 3.14 --extra dev
+uv run pytest
+uv run ruff check .
 node --test chrome_extension/tests/
 uv run python -m sunatra
 ./build.py

@@ -2,6 +2,7 @@
 # /// script
 # requires-python = ">=3.10"
 # ///
+# this_file: install.py
 """
 Build Sunatra and install it locally on this machine.
 
@@ -11,7 +12,7 @@ an isolated tool — this puts the ``sunatra`` command on PATH (run the app with
 when Python/uv is available.
 
 Usage:
-    ./install.py
+    UV_PYTHON=3.14 ./install.py
 """
 
 import glob
