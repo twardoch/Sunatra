@@ -1,14 +1,11 @@
 name: CI
-
 on:
   push:
     branches: [main]
   pull_request:
-
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   test:
     name: Test (${{ matrix.os }})
@@ -20,41 +17,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # full history + tags so hatch-vcs can resolve a version
-
+          fetch-depth: 0 # full history + tags so hatch-vcs can resolve a version
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.14"
-
       - name: Sync (package + dev tools)
         run: uv sync --locked --extra dev
-
       - name: Lint
         run: uv run ruff check .
-
       - name: Type check (core package)
         run: uv run mypy sunatra
-
       - name: Syntax check (all modules incl. GUI)
         run: uv run python -m compileall -q sunatra build.py publish.py install.py
-
       - name: Tests
         run: uv run pytest -q
-
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-
       - name: Chrome extension tests
         working-directory: chrome_extension
         run: node --test
-
       - name: Build Python distributions
         run: uv build
-
       - name: Build Chrome ZIP
         run: uv run python build.py --chrome
-
       - name: Check Chrome ZIP
         run: uv run python -m zipfile --test dist/Sunatra-chrome.zip

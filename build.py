@@ -61,13 +61,19 @@ def _icon() -> str | None:
 def build_executable() -> None:
     """Build the standalone app via PyInstaller, inside the project env (uv run)."""
     args = [
-        "uv", "run", "--extra", "dev", "pyinstaller",
+        "uv",
+        "run",
+        "--extra",
+        "dev",
+        "pyinstaller",
         str(ENTRY),
-        "--name", APP_NAME,
+        "--name",
+        APP_NAME,
         "--noconfirm",
         "--clean",
         "--windowed",
-        "--paths", str(ROOT),                 # so `import sunatra` resolves
+        "--paths",
+        str(ROOT),  # so `import sunatra` resolves
     ]
     # One-file everywhere except macOS, where a .app bundle (onedir) is standard.
     if sys.platform != "darwin":

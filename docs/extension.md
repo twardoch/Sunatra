@@ -9,11 +9,11 @@ nav_order: 3
 From the source checkout, `uv run --python 3.14 --extra browser python -m sunatra.browser` opens the Suno Library in Sunatra's persistent Chrome for Testing profile. Use that same window for all steps below.
 
 1. In Chrome, open `chrome://extensions/`, turn on **Developer mode**, and choose **Load unpacked**. Select the `chrome_extension` folder from the source checkout or from the extracted Chrome ZIP.
-2. Sign in to `suno.com` as usual. Open Sunatra from Chrome's toolbar and start a library scan in its side panel.
-3. Save the library JSON once the scan completes. It can contain private song titles and lyrics.
-4. Import the JSON into the Sunatra desktop app and scan your audio folder. Export a local index from the app and load it in the extension.
-5. Filter for songs absent from the local index. Tick one track, several, or **All**, then press **Download**. Songs save into `Downloads/Suno` unless you change the folder. Choose **Original** for the untouched file, or **MP3 320 kbps** to convert.
-6. Put the downloaded files in your audio folder, rescan it in Sunatra, and load the refreshed index in Chrome.
+1. Sign in to `suno.com` as usual. Open Sunatra from Chrome's toolbar and start a library scan in its side panel.
+1. Save the library JSON once the scan completes. It can contain private song titles and lyrics.
+1. Import the JSON into the Sunatra desktop app and scan your audio folder. Export a local index from the app and load it in the extension.
+1. Filter for songs absent from the local index. Tick one track, several, or **All**, then press **Download**. Songs save into `Downloads/Suno` unless you change the folder. Choose **Original** for the untouched file, or **MP3 320 kbps** to convert.
+1. Put the downloaded files in your audio folder, rescan it in Sunatra, and load the refreshed index in Chrome.
 
 ## What the download does
 

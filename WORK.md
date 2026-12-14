@@ -22,6 +22,7 @@ The optional desktop account import uses the pre-existing `mcx-suno-mcpo library
 
 ## Verification
 
+- Filename migration: verified a complete catalogue against a recursive desktop rescan and reopened the regenerated local index. The loaded unpacked Chrome extension saved a fixture under its expected UTC timestamp, title and UUID. Python reopened the saved fixture and matched its ID, and its audio bytes matched the original.
 - Issue 203: the Node suite passed with 27 tests, including license unwrapping against real AES-GCM fixtures, AES-CTR round trip, container sniffing, name cleaning, batch continuation after failure, and media response rejection. `tests/smoke_extension_panel.py` then ran the loaded extension in Chrome for Testing against a faked Suno: the saved file matched the decrypted plaintext byte for byte, and the MP3 run produced a tagged MP3 with no console errors. The Chrome ZIP was rebuilt and contains the vendored encoder. A live signed-in batch was not run in this session.
 - The pre-retirement Python baseline passed. After cutover, 48 Python and four Chrome fixture tests passed. Ruff, mypy and compilation checks passed.
 - On macOS arm64 with CPython 3.14.10, the source checkout and separate installed wheel and source distribution each opened the Tk window. The installed artifacts opened through both `python -m sunatra` and the `sunatra` command.

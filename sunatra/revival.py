@@ -22,6 +22,7 @@ Sign in to Suno in that window. If the extension is not installed, open chrome:/
 enable Developer mode and load the Sunatra chrome_extension folder.
 2. Click Sunatra in the Chrome toolbar. Choose Scan Suno library, then Export library JSON.
 3. Import Library JSON here. Scan the folder that contains your Suno audio files.
+Sunatra filenames use the UTC creation time, then the title and full clip ID.
 If a download has only a title in its filename, identify the track in Suno, select its row
 here, and use Copy clip ID. Add a space and the ID before the filename extension, then rescan.
 4. Choose Preview tags and review the affected files and fields before applying.
@@ -234,7 +235,6 @@ class CatalogueWindow:
         def complete(rows: list[LocalAudio]) -> None:
             self.folder, self.audio = folder, rows
             self._refresh()
-            self.status.set(f"Scanned {len(rows):,} files in {folder}")
 
         self._background(f"Scanning {folder}…", lambda: scan_audio(folder), complete)
 

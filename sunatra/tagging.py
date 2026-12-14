@@ -22,6 +22,10 @@ from sunatra.catalogue import UUID_PATTERN, Clip
 Audio = MP3 | WAVE | MP4 | FLAC
 FORMATS: dict[str, type[Audio]] = {".mp3": MP3, ".wav": WAVE, ".wave": WAVE, ".m4a": MP4, ".mp4": MP4, ".flac": FLAC}
 FILENAME_ID = re.compile(rf"(?<![0-9a-f]){UUID_PATTERN.pattern}(?![0-9a-f])", UUID_PATTERN.flags)
+DOWNLOAD_ID = re.compile(
+    rf"[0-9]{{12}}(?: - .+)? \[({UUID_PATTERN.pattern})\](?: \([0-9]+\))?",
+    UUID_PATTERN.flags,
+)
 MP4_PREFIX = "----:com.apple.iTunes:"
 ID_TAG = "SUNO_UUID"
 LEGACY_LYRICS = "USLT::eng"
@@ -69,7 +73,10 @@ def _clip_id(audio: Audio, path: Path) -> str | None:
             values = tags.get(ID_TAG, [])
     if any(not UUID_PATTERN.fullmatch(value) for value in values):
         raise ValueError("Invalid Suno clip ID tag.")
-    ids = {value.lower() for value in values} | {value.lower() for value in FILENAME_ID.findall(path.stem)}
+    download = DOWNLOAD_ID.fullmatch(path.stem)
+    # A title can itself contain a UUID. The canonical name puts the clip ID last.
+    filename_ids = [download[1]] if download else FILENAME_ID.findall(path.stem)
+    ids = {value.lower() for value in (*values, *filename_ids)}
     if len(ids) > 1:
         raise ValueError("Conflicting Suno clip IDs.")
     return next(iter(ids), None)

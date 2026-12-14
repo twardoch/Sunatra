@@ -19,15 +19,13 @@ Issues = "https://github.com/twardoch/Sunatra/issues"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0",
-    "pytest-cov>=5.0",
-    "ruff>=0.6",
-    "mypy>=1.11",
-    "pyinstaller>=6.0",
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "pyinstaller>=6.0",
 ]
-browser = [
-    "playwrightauthor>=1.0.27 ; python_full_version >= '3.12'",
-]
+browser = ["playwrightauthor>=1.0.27 ; python_full_version >= '3.12'"]
 
 [project.gui-scripts]
 sunatra = "sunatra.app:main"
@@ -43,7 +41,17 @@ version-file = "sunatra/_version.py"
 packages = ["sunatra"]
 
 [tool.hatch.build.targets.sdist]
-include = ["sunatra", "chrome_extension", "build.py", "publish.py", "install.py", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
+include = [
+  "sunatra",
+  "chrome_extension",
+  "build.py",
+  "publish.py",
+  "install.py",
+  "tests",
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE",
+]
 
 # --- Tooling -----------------------------------------------------------------
 [tool.ruff]

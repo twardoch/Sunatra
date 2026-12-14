@@ -20,12 +20,14 @@ The standalone desktop app supports JSON import and local tagging. Use a source 
 ## Export, match, and tag
 
 1. Scan your library in the extension. When the scan completes, save the library JSON. It contains clip IDs and available metadata, including lyrics.
-2. In the desktop app, import the JSON and select the folder containing your audio. Sunatra matches files by the UUID in a supported tag or filename. Files with ambiguous identities stay out of tagging. If Suno saved a title-only filename, verify which clip it is, copy the ID from the desktop catalogue, append the ID to the filename before its extension, and rescan.
-3. Preview the tag changes and apply them when ready. Supported formats are MP3, WAV, M4A/MP4 and FLAC. The original audio and unrelated tags are preserved during successful updates.
-4. Export the desktop app's local index and import it into the extension. Use the missing filter to find songs absent from that scan of your files.
-5. Select tracks in the side panel — one, several, or **All** — and press **Download**. Songs save into `Downloads/Suno` unless you change it; choose **Original** for the untouched file or **MP3 320 kbps**. This licenses the player's stream, so it spends no download credits. **Open in Suno** still offers Suno's own Download menu when you prefer it. Move the saved files into your audio folder, rescan it in Sunatra, and refresh the extension's local index. [Suno download help](https://help.suno.com/en/articles/2409921)
+1. In the desktop app, import the JSON and select the folder containing your audio. Sunatra matches files by the UUID in a supported tag or filename. Files with ambiguous identities stay out of tagging. If Suno saved a title-only filename, verify which clip it is, copy the ID from the desktop catalogue, append the ID to the filename before its extension, and rescan.
+1. Preview the tag changes and apply them when ready. Supported formats are MP3, WAV, M4A/MP4 and FLAC. The original audio and unrelated tags are preserved during successful updates.
+1. Export the desktop app's local index and import it into the extension. Use the missing filter to find songs absent from that scan of your files.
+1. Select tracks in the side panel — one, several, or **All** — and press **Download**. Songs save into `Downloads/Suno` unless you change it; choose **Original** for the untouched file or **MP3 320 kbps**. This licenses the player's stream, so it spends no download credits. **Open in Suno** still offers Suno's own Download menu when you prefer it. Move the saved files into your audio folder, rescan it in Sunatra, and refresh the extension's local index. [Suno download help](https://help.suno.com/en/articles/2409921)
 
 The full library JSON may include private song titles and lyrics. Share it only with people you intend to give that information to. The local index contains clip IDs.
+
+Sunatra builds download filenames as `YYMMDDHHMMSS - Title [clip-UUID].ext`, using the track’s UTC creation time. The title is omitted when empty, and `000000000000` marks an unknown creation time. The desktop app reads the full clip ID from the filename, including when Chrome adds a copy number.
 
 The desktop **Import via account adapter** action is optional. It reads the library through an existing, authorized `mcx-suno-mcpo` installation on your PATH. The **Check download credits** action uses that same installation to read the account’s remaining download credits, which Suno tracks separately from generation credits. Use the Chrome export if the external reader is unavailable.
 

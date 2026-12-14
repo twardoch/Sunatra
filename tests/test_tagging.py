@@ -135,6 +135,25 @@ def test_invalid_audio_with_a_uuid_is_unmatched(tmp_path):
     assert row.problem
 
 
+@pytest.mark.parametrize("copy_suffix", ["", " (1)"])
+def test_download_signature_identifies_clip_even_if_title_contains_an_id(tmp_path, copy_suffix):
+    make_audio(tmp_path / f"261129123456 - Title {OTHER} [{CLIP}]{copy_suffix}.m4a")
+    [row] = scan_audio(tmp_path)
+    assert row.clip_id == CLIP
+    assert preview_update(row, {"title": "Title"}).fields["clip_id"] == CLIP
+
+
+def test_titleless_download_signature_still_checks_embedded_tag(tmp_path):
+    path = make_audio(tmp_path / f"261129123456 [{CLIP}].wav")
+    audio = _open(path)
+    audio.add_tags()
+    audio.tags.add(TXXX(encoding=3, desc="SUNO_UUID", text=[OTHER]))
+    audio.save()
+    [row] = scan_audio(tmp_path)
+    assert row.clip_id is None
+    assert row.problem == "Conflicting Suno clip IDs."
+
+
 def test_preserves_exact_original_id3v1_tag(tmp_path):
     path = make_audio(tmp_path / f"{CLIP}.mp3")
     old_tag = b"TAG" + b"Legacy track".ljust(30, b"\0") + b"\0" * 94 + b"\xff"

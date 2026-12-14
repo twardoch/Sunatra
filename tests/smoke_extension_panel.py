@@ -15,6 +15,7 @@ Playwright's CDP download interception names saved files after a UUID and takes
 the extension from the MIME type, so paths and names are asserted in the unit
 tests and this script checks the bytes and the MIME-derived extension instead.
 """
+
 import asyncio
 import base64
 import hashlib
@@ -38,11 +39,13 @@ TMP = Path(os.environ["TMPDIR"]) / "opencode"
 
 def find_chrome() -> Path:
     cache = Path.home() / "Library/Caches/ms-playwright"
-    found = sorted(cache.glob(
-        "chromium-*/chrome-mac*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"))
+    found = sorted(
+        cache.glob("chromium-*/chrome-mac*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")
+    )
     if not found:
         raise SystemExit(
-            "Chrome for Testing is not installed; run `uv run --extra browser python -m sunatra.browser` once.")
+            "Chrome for Testing is not installed; run `uv run --extra browser python -m sunatra.browser` once."
+        )
     return found[-1]
 
 
@@ -60,15 +63,35 @@ def b64url(data: dict) -> str:
     return base64.urlsafe_b64encode(json.dumps(data, separators=(",", ":")).encode()).rstrip(b"=").decode()
 
 
-TOKEN = "header." + b64url({"sid": "sess-smoke", "suno.com/claims/user_id": OWNER,
-                            "exp": int(time.time()) + 3600}) + ".sig"
+TOKEN = (
+    "header." + b64url({"sid": "sess-smoke", "suno.com/claims/user_id": OWNER, "exp": int(time.time()) + 3600}) + ".sig"
+)
 
 
 def plain_audio() -> bytes:
     out = TMP / "sunatra-smoke.m4a"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi",
-                    "-i", "sine=frequency=440:duration=1.5", "-ac", "2", "-ar", "48000",
-                    "-c:a", "aac", "-b:a", "128k", str(out)], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1.5",
+            "-ac",
+            "2",
+            "-ar",
+            "48000",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            str(out),
+        ],
+        check=True,
+    )
     data = out.read_bytes()
     assert data[4:8] == b"ftyp", data[:16]
     return data
@@ -116,39 +139,66 @@ async def main() -> int:
     errors: list[str] = []
     async with async_playwright() as p:
         context = await p.chromium.launch_persistent_context(
-            str(PROFILE), executable_path=str(CHROME), headless=False, accept_downloads=True,
-            args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
+            str(PROFILE),
+            executable_path=str(CHROME),
+            headless=False,
+            accept_downloads=True,
+            args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"],
+        )
         cdp = await context.new_cdp_session(await context.new_page())
-        await cdp.send("Browser.setDownloadBehavior", {
-            "behavior": "allow", "downloadPath": str(DOWNLOADS), "eventsEnabled": True})
-        await context.add_cookies([{"name": "__session", "value": TOKEN, "domain": "suno.com",
-                                    "path": "/", "secure": True, "sameSite": "Lax"}])
+        await cdp.send(
+            "Browser.setDownloadBehavior", {"behavior": "allow", "downloadPath": str(DOWNLOADS), "eventsEnabled": True}
+        )
+        await context.add_cookies(
+            [
+                {
+                    "name": "__session",
+                    "value": TOKEN,
+                    "domain": "suno.com",
+                    "path": "/",
+                    "secure": True,
+                    "sameSite": "Lax",
+                }
+            ]
+        )
 
         async def route(route):
             url = route.request.url
             if url.endswith("/a/api/clip/" + CLIP):
-                return await route.fulfill(json={"id": CLIP, "user_id": OWNER, "status": "complete",
-                                                 "title": TITLE,
-                                                 "media_urls": [{"delivery": "progressive",
-                                                                 "url": f"https://cdn1.suno.ai/1/clip/{CLIP}.m4a"}]})
+                return await route.fulfill(
+                    json={
+                        "id": CLIP,
+                        "user_id": OWNER,
+                        "status": "complete",
+                        "title": TITLE,
+                        "media_urls": [{"delivery": "progressive", "url": f"https://cdn1.suno.ai/1/clip/{CLIP}.m4a"}],
+                    }
+                )
             if url.endswith("/a/api/mango/rights"):
                 return await route.fulfill(json={"key": wrap(KEY), "iv": wrap(IV)})
             if url.startswith("https://cdn1.suno.ai/"):
-                return await route.fulfill(body=CIPHER, content_type="audio/mp4",
-                                           headers={"content-length": str(len(CIPHER))})
+                return await route.fulfill(
+                    body=CIPHER, content_type="audio/mp4", headers={"content-length": str(len(CIPHER))}
+                )
             return await route.fulfill(body=PAGE, content_type="text/html")
 
         await context.route("https://**/*", route)
 
-        worker = context.service_workers[0] if context.service_workers else await context.wait_for_event("serviceworker")
+        worker = (
+            context.service_workers[0] if context.service_workers else await context.wait_for_event("serviceworker")
+        )
         page = await context.new_page()
         page.on("console", lambda msg: msg.type == "error" and errors.append(msg.text))
         page.on("pageerror", lambda err: errors.append(str(err)))
         await page.goto(f"chrome-extension://{worker.url.split('/')[2]}/library.html")
-        await page.evaluate("""library => chrome.storage.local.set({ library })""", {
-            "schema": "sunatra.library.v1", "exported_at": "2026-11-29T00:00:00.000Z",
-            "clips": {CLIP: {"title": TITLE, "artist": "Artist", "duration": 1.5}},
-        })
+        await page.evaluate(
+            """library => chrome.storage.local.set({ library })""",
+            {
+                "schema": "sunatra.library.v1",
+                "exported_at": "2026-11-29T00:00:00.000Z",
+                "clips": {CLIP: {"title": TITLE, "artist": "Artist", "duration": 1.5}},
+            },
+        )
         await page.reload()
         suno = await context.new_page()
         await suno.goto("https://suno.com/me")
@@ -161,14 +211,27 @@ async def main() -> int:
 
         mp3 = await save(page, "mp3")
         mp3_bytes = mp3.read_bytes()
-        print("mp3:", mp3.name, len(mp3_bytes), "id3:", mp3_bytes[:3] == b"ID3", "title:",
-              TITLE.encode("utf-16-le") in mp3_bytes)
+        print(
+            "mp3:",
+            mp3.name,
+            len(mp3_bytes),
+            "id3:",
+            mp3_bytes[:3] == b"ID3",
+            "title:",
+            TITLE.encode("utf-16-le") in mp3_bytes,
+        )
         print("summary:", await page.inner_text("#summary"))
         print("errors:", errors)
         # Chrome derives the extension from the MIME type here, so audio/mp4 lands as .mp4.
-        ok = (original.suffix in {".m4a", ".mp4"} and original_bytes == PLAIN
-              and mp3.suffix == ".mp3" and mp3_bytes[:3] == b"ID3" and len(mp3_bytes) > 1000
-              and TITLE.encode("utf-16-le") in mp3_bytes and not errors)
+        ok = (
+            original.suffix in {".m4a", ".mp4"}
+            and original_bytes == PLAIN
+            and mp3.suffix == ".mp3"
+            and mp3_bytes[:3] == b"ID3"
+            and len(mp3_bytes) > 1000
+            and TITLE.encode("utf-16-le") in mp3_bytes
+            and not errors
+        )
         await context.close()
         return 0 if ok else 1
 

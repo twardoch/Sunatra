@@ -9,12 +9,15 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+- Name Chrome downloads with the UTC Suno creation time, title when available, and full clip UUID. Match that final UUID in the desktop scanner, including when a title contains another UUID or Chrome adds a copy number.
+
 ## [4.0.0] - 2026-11-29
 
 The revival release: a Python desktop app, a Manifest V3 Chrome extension, and
 credit-free batch downloads in place of the retired Firefox add-on.
 
 ### What changed
+
 - The side panel batch-downloads the player's own streamed audio for one track, a selection or the whole filtered list, without spending Suno download credits. It licenses each song in the signed-in tab, fetches and decrypts the media, and saves it as the original container or as an MP3 320 kbps with a title tag. Per-song progress, failure reasons, a persistent folder and format, and `chrome.downloads` saving replaced the single-track menu handoff, which stays available as **Open in Suno**. Adapted from the Suno Song Downloader; see [chrome_extension/vendor/NOTICE.txt](chrome_extension/vendor/NOTICE.txt).
 - Added a persistent PlaywrightAuthor Chrome for Testing profile from the desktop app, updated the side panel for Suno's current sign-in flow, and added a single-track download control.
 - Replaced the desktop downloader with a Tk app that imports a Suno catalogue, matches local audio by clip UUID, and previews and applies lyrics and metadata changes.
@@ -25,6 +28,7 @@ credit-free batch downloads in place of the retired Firefox add-on.
 ### Pre-revival development
 
 #### Docs site, type hints & mypy-clean
+
 - Added a **Just-the-Docs documentation site** under `docs/` (GitHub Pages): home,
   install (per-OS binary table), account setup (extension vs. manual cookie), browser
   extension setup, library-filter reference, build-from-source, and an FAQ (antivirus
@@ -35,6 +39,7 @@ credit-free batch downloads in place of the retired Firefox add-on.
 - Added `docs/assets/icon.png` — a single-line project mark.
 
 #### Package restructure + uv tooling
+
 - **Eliminated the root `main.py`.** All code now lives in a single importable
   `sunatra/` package (`core`, `services`, `ui` moved under it; `assets`/`resources`
   became package data). The app runs as `python -m sunatra` or the `sunatra` command;
@@ -55,6 +60,7 @@ credit-free batch downloads in place of the retired Firefox add-on.
 ## [3.1.0] — Sunatra rebrand + cross-platform release pipeline
 
 ### Rebranded SunoSync → Sunatra
+
 - Renamed the application, window title, classes (`SunoSyncApp` → `SunatraApp`),
   Discord Rich Presence, token server, crash dialog, log filenames, and both browser
   extensions (Chrome + Firefox, including manifest names and the Firefox gecko id).
@@ -66,6 +72,7 @@ credit-free batch downloads in place of the retired Firefox add-on.
   latter was a divergent location used only by the prompt vault — now unified).
 
 ### Packaging, versioning & CI/CD (cross-platform: Windows / macOS / Linux)
+
 - Added `pyproject.toml` (Hatchling + `hatch-vcs`); the version is derived from semver git
   tags and written to a git-ignored `core/_version.py` at build time. `core/version.py`
   resolves it with safe fallbacks.
@@ -79,6 +86,7 @@ credit-free batch downloads in place of the retired Firefox add-on.
   robust version parsing.
 
 ### Fixes
+
 - **Bug:** `open_file` was called in `ui/library.py` but never imported (would raise
   `NameError` when opening a file/folder). Now imported.
 - **Bug:** workspace/playlist fetch errors captured the `except ... as e` variable inside a
@@ -98,6 +106,7 @@ credit-free batch downloads in place of the retired Firefox add-on.
   token/cookie/secret values from crash reports (defensive — telemetry is off by default).
 
 ### Added
+
 - Embed the original Suno creation date as ID3 `TIT3` + a `SUNO_CREATED_AT` tag
   (upstream #2).
 - Test suite (`tests/`, 41 tests) covering filters, filename safety, UUID round-trip,

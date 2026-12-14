@@ -8,11 +8,11 @@ nav_order: 2
 
 From a revival release, extract the desktop archive for your system and the separate `Sunatra-chrome.zip`.
 
-| Platform | Download | Open |
-|---|---|---|
-| Windows | `Sunatra-windows.zip` | `Sunatra.exe` |
-| macOS | `Sunatra-macos.zip` | `Sunatra.app` |
-| Linux | `Sunatra-linux.zip` | `Sunatra` |
+| Platform | Download              | Open          |
+| -------- | --------------------- | ------------- |
+| Windows  | `Sunatra-windows.zip` | `Sunatra.exe` |
+| macOS    | `Sunatra-macos.zip`   | `Sunatra.app` |
+| Linux    | `Sunatra-linux.zip`   | `Sunatra`     |
 
 You can also [run the desktop app from source](building.md). Follow the [Chrome setup guide](extension.md) to scan your library.
 

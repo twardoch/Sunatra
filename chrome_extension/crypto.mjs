@@ -19,22 +19,28 @@
 const encoder = new TextEncoder();
 
 export function base64ToBytes(base64) {
-  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+	return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
 async function kekFrom(secret) {
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
-  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["decrypt"]);
+	const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
+	return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, [
+		"decrypt",
+	]);
 }
 
 // AES-GCM open: nonce = first 12 bytes, tag appended to the ciphertext.
 async function gcmOpen(blob, aad, kek) {
-  const plain = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: blob.slice(0, 12), additionalData: encoder.encode(aad) },
-    kek,
-    blob.slice(12),
-  );
-  return new Uint8Array(plain);
+	const plain = await crypto.subtle.decrypt(
+		{
+			name: "AES-GCM",
+			iv: blob.slice(0, 12),
+			additionalData: encoder.encode(aad),
+		},
+		kek,
+		blob.slice(12),
+	);
+	return new Uint8Array(plain);
 }
 
 /**
@@ -43,35 +49,77 @@ async function gcmOpen(blob, aad, kek) {
  * wrong one fails GCM authentication cleanly.
  */
 export async function unwrapLicense(license, clipId, secrets) {
-  if (!license?.key || !license?.iv) throw new Error("The license response did not contain key/iv");
-  const wrappedKey = base64ToBytes(license.key);
-  const wrappedIv = base64ToBytes(license.iv);
-  for (const secret of new Set(secrets.filter(Boolean))) {
-    const kek = await kekFrom(secret);
-    try {
-      const key = await gcmOpen(wrappedKey, clipId, kek);
-      const iv = await gcmOpen(wrappedIv, clipId, kek);
-      if (iv.length !== 16) throw new Error(`Unexpected base IV length: ${iv.length}`);
-      return { key, iv };
-    } catch (error) {
-      if (error?.name !== "OperationError") throw error; // OperationError = wrong KEK
-    }
-  }
-  throw new Error("Could not unwrap the song key (the Suno session may have changed)");
+	if (!license?.key || !license?.iv)
+		throw new Error("The license response did not contain key/iv");
+	const wrappedKey = base64ToBytes(license.key);
+	const wrappedIv = base64ToBytes(license.iv);
+	for (const secret of new Set(secrets.filter(Boolean))) {
+		const kek = await kekFrom(secret);
+		try {
+			const key = await gcmOpen(wrappedKey, clipId, kek);
+			const iv = await gcmOpen(wrappedIv, clipId, kek);
+			if (iv.length !== 16)
+				throw new Error(`Unexpected base IV length: ${iv.length}`);
+			return { key, iv };
+		} catch (error) {
+			if (error?.name !== "OperationError") throw error; // OperationError = wrong KEK
+		}
+	}
+	throw new Error(
+		"Could not unwrap the song key (the Suno session may have changed)",
+	);
 }
 
 export async function decryptMedia(ciphertext, key, iv) {
-  const ctrKey = await crypto.subtle.importKey("raw", key, { name: "AES-CTR" }, false, ["decrypt"]);
-  const plain = await crypto.subtle.decrypt({ name: "AES-CTR", counter: iv, length: 128 }, ctrKey, ciphertext);
-  return new Uint8Array(plain);
+	const ctrKey = await crypto.subtle.importKey(
+		"raw",
+		key,
+		{ name: "AES-CTR" },
+		false,
+		["decrypt"],
+	);
+	const plain = await crypto.subtle.decrypt(
+		{ name: "AES-CTR", counter: iv, length: 128 },
+		ctrKey,
+		ciphertext,
+	);
+	return new Uint8Array(plain);
 }
 
 /** Mirror the player's magic sniffing: recognise the containers Suno serves. */
 export function sniffExtension(data) {
-  if (data.length >= 4 && data[0] === 0x1a && data[1] === 0x45 && data[2] === 0xdf && data[3] === 0xa3) return "webm";
-  if (data.length >= 8 && data[4] === 0x66 && data[5] === 0x74 && data[6] === 0x79 && data[7] === 0x70) return "m4a";
-  if (data.length >= 3 && data[0] === 0x49 && data[1] === 0x44 && data[2] === 0x33) return "mp3"; // ID3 tag
-  if (data.length >= 2 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0) return "mp3"; // MPEG frame sync
-  if (data.length >= 4 && data[0] === 0x4f && data[1] === 0x67 && data[2] === 0x67 && data[3] === 0x53) return "ogg";
-  return "bin";
+	if (
+		data.length >= 4 &&
+		data[0] === 0x1a &&
+		data[1] === 0x45 &&
+		data[2] === 0xdf &&
+		data[3] === 0xa3
+	)
+		return "webm";
+	if (
+		data.length >= 8 &&
+		data[4] === 0x66 &&
+		data[5] === 0x74 &&
+		data[6] === 0x79 &&
+		data[7] === 0x70
+	)
+		return "m4a";
+	if (
+		data.length >= 3 &&
+		data[0] === 0x49 &&
+		data[1] === 0x44 &&
+		data[2] === 0x33
+	)
+		return "mp3"; // ID3 tag
+	if (data.length >= 2 && data[0] === 0xff && (data[1] & 0xe0) === 0xe0)
+		return "mp3"; // MPEG frame sync
+	if (
+		data.length >= 4 &&
+		data[0] === 0x4f &&
+		data[1] === 0x67 &&
+		data[2] === 0x67 &&
+		data[3] === 0x53
+	)
+		return "ogg";
+	return "bin";
 }
