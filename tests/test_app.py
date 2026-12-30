@@ -12,20 +12,30 @@ from sunatra import library as lib
 from sunatra.tagging import scan_audio
 
 
-@pytest.fixture
-def window(home, monkeypatch):
+@pytest.fixture(scope="module")
+def root():
+    """One Tk per run, as in the app. Reopening Tk is unreliable on Windows CI runners."""
     try:
         root = tk.Tk()
     except tk.TclError as error:
         pytest.skip(f"no display: {error}")
     root.withdraw()
+    app.apply_theme(root)
+    yield root
+    root.destroy()
+
+
+@pytest.fixture
+def window(root, home, monkeypatch):
     monkeypatch.setattr(app.messagebox, "askokcancel", lambda *_, **__: True)
     monkeypatch.setattr(app.messagebox, "showerror", lambda *args, **__: pytest.fail(str(args)))
-    app.apply_theme(root)
     opened = app.SunatraWindow(root)
     settle(opened)
     yield opened
-    opened.close()
+    settle(opened)
+    opened.pool.shutdown()
+    for child in root.winfo_children():
+        child.destroy()
 
 
 def settle(window):
