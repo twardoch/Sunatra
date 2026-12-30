@@ -7,8 +7,7 @@
 Build Sunatra and install it locally on this machine.
 
 Uses ``build.py`` to produce the wheel, then ``uv tool install`` to install it as
-an isolated tool — this puts the ``sunatra`` command on PATH (run the app with
-``sunatra``). The standalone PyInstaller bundle is not needed for a local install
+an isolated tool — this puts ``sunatra`` (the app) and ``sunatra-cli`` on PATH. The standalone PyInstaller bundle is not needed for a local install
 when Python/uv is available.
 
 Usage:
@@ -40,8 +39,8 @@ def main() -> None:
         print("No wheel found in dist/ after build.", file=sys.stderr)
         sys.exit(1)
     wheel = wheels[-1]
-    _run(["uv", "tool", "install", "--force", wheel])
-    print(f"\nInstalled {Path(wheel).name}. Launch the app with:  sunatra")
+    _run(["uv", "tool", "install", "--force", f"sunatra[browser] @ {Path(wheel).as_uri()}"])
+    print(f"\nInstalled {Path(wheel).name}. Launch the app with sunatra, or see sunatra-cli --help.")
 
 
 if __name__ == "__main__":

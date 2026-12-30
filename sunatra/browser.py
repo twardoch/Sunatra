@@ -7,6 +7,36 @@ from urllib.parse import urlsplit
 
 SUNO_LIBRARY = "https://suno.com/me"
 PROFILE = "sunatra"
+RELEASES = "https://github.com/twardoch/Sunatra/releases/latest"
+
+
+def extension_folder() -> Path:
+    """The unpacked Chrome extension: bundled in an installed app, or beside the source."""
+    package = Path(__file__).resolve().parent
+    bundled = package / "chrome_extension"
+    return bundled if (bundled / "manifest.json").is_file() else package.parent / "chrome_extension"
+
+
+def installed_extension() -> Path:
+    """The extension folder, or an explanation when this build ships without it."""
+    folder = extension_folder()
+    if not (folder / "manifest.json").is_file():
+        raise ValueError(f"This build has no Chrome extension inside. Get Sunatra-chrome.zip from {RELEASES}")
+    return folder
+
+
+def configure(author):
+    """Point a PlaywrightAuthor browser at Chrome for Testing with the extension loaded."""
+    author.config = deepcopy(author.config)
+    author.config.browser.engine = "chrome"
+    author.config.browser.headless = False
+    author.config.monitoring.enabled = False
+    extension = extension_folder()
+    if (extension / "manifest.json").is_file():
+        for flag in (f"--disable-extensions-except={extension}", f"--load-extension={extension}"):
+            if flag not in author.config.browser.args:
+                author.config.browser.args.append(flag)
+    return author
 
 
 def open_suno_browser() -> None:
@@ -22,14 +52,7 @@ def open_suno_browser() -> None:
         ) from error
 
     try:
-        author = Browser(profile=PROFILE, service="Suno", suppress_dialog=True)
-        author.config = deepcopy(author.config)
-        author.config.browser.engine = "chrome"
-        author.config.browser.headless = False
-        author.config.monitoring.enabled = False
-        extension = Path(__file__).resolve().parents[1] / "chrome_extension"
-        if (extension / "manifest.json").is_file():
-            author.config.browser.args.append(f"--load-extension={extension}")
+        author = configure(Browser(profile=PROFILE, service="Suno", suppress_dialog=True))
         with author as browser:
             context = browser.contexts[0]
             library = None

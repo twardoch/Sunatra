@@ -6,6 +6,9 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # Homebrew's Python on the macOS runner has no Tk, so use uv's own builds.
+  UV_PYTHON_PREFERENCE: only-managed
 jobs:
   test:
     name: Test (${{ matrix.os }})

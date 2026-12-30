@@ -21,11 +21,11 @@ Build artifacts into `dist/`.
 ```bash
 ./build.py            # wheel, sdist, standalone app and Chrome ZIP
 ./build.py --wheel    # Python wheel and sdist
-./build.py --exe      # standalone desktop app
+./build.py --exe      # standalone desktop app and sunatra-cli
 ./build.py --chrome   # unpacked Chrome extension ZIP
 ```
 
-On macOS or Linux, build and install the `sunatra` command with the recommended Python version.
+On macOS or Linux, build and install the `sunatra` and `sunatra-cli` commands with the recommended Python version.
 
 ```bash
 UV_PYTHON=3.14 ./install.py
@@ -33,6 +33,6 @@ UV_PYTHON=3.14 ./install.py
 
 To install an existing wheel on any supported platform, run `uv tool install --python 3.14 <wheel-path>`.
 
-The standalone app is a `.app` on macOS and a one-file executable on Windows and Linux. The source distribution includes the Chrome extension. Extract the ZIP to load the extension directly.
+The standalone app is a `.app` on macOS and a one-file executable on Windows and Linux. `sunatra-cli` is a one-file executable everywhere. The source distribution includes the Chrome extension. Extract the ZIP to load the extension directly.
 
 A tagged release builds the platform archives and the Chrome ZIP. Python distribution versions derive from Git tags via Hatch VCS.

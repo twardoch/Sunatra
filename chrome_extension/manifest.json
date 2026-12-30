@@ -1,7 +1,7 @@
 {
 	"manifest_version": 3,
 	"name": "Sunatra",
-	"version": "2.2.0",
+	"version": "2.3.0",
 	"description": "Export your Suno library, find songs you still need, and batch-download them without spending download credits.",
 	"minimum_chrome_version": "116",
 	"permissions": [

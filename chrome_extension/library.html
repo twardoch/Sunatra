@@ -22,21 +22,28 @@
         <button id="export" type="button" disabled>Export JSON</button>
       </div>
       <p id="scan-status" role="status">Sign in to Suno, then scan your library.</p>
-      <details>
-        <summary>Local audio index</summary>
-        <label class="import">Import desktop index <input id="index" type="file" accept=".json,application/json"></label>
-        <p id="index-status" role="status">Export a local index in the Sunatra desktop app to check which tracks are on disk.</p>
-      </details>
+      <div class="local">
+        <p id="index-status" role="status"></p>
+        <div class="actions">
+          <label class="button" title="Reads song IDs from filenames. Nothing leaves this computer.">Read my folder<input id="folder-index" type="file" webkitdirectory></label>
+          <label class="button" title="sunatra-local.json from the desktop app or sunatra-cli scan-local">Load index<input id="index" type="file" accept=".json,application/json"></label>
+          <button id="forget" class="link" type="button" hidden>Forget</button>
+        </div>
+      </div>
     </section>
 
     <section class="catalogue" aria-label="Library tracks">
       <div class="filters">
         <input id="search" type="search" placeholder="Find a track" aria-label="Search titles, artists, or tags">
         <div class="list-head">
-          <p id="count" aria-live="polite"></p>
-          <label><input id="missing" type="checkbox" disabled> Missing only</label>
-          <label><input id="select-all" type="checkbox" disabled> All</label>
+          <div class="segments" role="radiogroup" aria-label="Show">
+            <label><input id="show-all" type="radio" name="show" value="all" checked><span>All</span></label>
+            <label><input id="show-missing" type="radio" name="show" value="missing" disabled><span>Missing</span></label>
+            <label><input id="show-liked" type="radio" name="show" value="liked"><span>Liked</span></label>
+          </div>
+          <label><input id="select-all" type="checkbox" disabled> Select all</label>
         </div>
+        <p id="count" aria-live="polite"></p>
       </div>
       <ul id="tracks"></ul>
     </section>

@@ -4,6 +4,9 @@ on:
     tags: ["v*"]
 permissions:
   contents: write
+env:
+  # Homebrew's Python on the macOS runner has no Tk, so use uv's own builds.
+  UV_PYTHON_PREFERENCE: only-managed
 jobs:
   build:
     name: Build ${{ matrix.artifact }}
@@ -23,9 +26,6 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.14"
-      - name: Install Tk runtime (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y python3-tk
       - name: Sync project (with dev tools)
         run: uv sync --locked --extra dev
       - name: Show resolved version
@@ -35,13 +35,17 @@ jobs:
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path dist/Sunatra.exe -DestinationPath ${{ matrix.artifact }}.zip
+        run: Compress-Archive -Path dist/Sunatra.exe, dist/sunatra-cli.exe -DestinationPath ${{ matrix.artifact }}.zip
       - name: Package (macOS)
         if: runner.os == 'macOS'
-        run: ditto -c -k --keepParent dist/Sunatra.app ${{ matrix.artifact }}.zip
+        run: |
+          mkdir package
+          ditto dist/Sunatra.app package/Sunatra.app
+          cp dist/sunatra-cli package/
+          ditto -c -k package ${{ matrix.artifact }}.zip
       - name: Package (Linux)
         if: runner.os == 'Linux'
-        run: cd dist && zip -r ../${{ matrix.artifact }}.zip Sunatra
+        run: cd dist && zip -r ../${{ matrix.artifact }}.zip Sunatra sunatra-cli
       - name: Attach Chrome extension
         if: runner.os == 'Linux'
         uses: softprops/action-gh-release@v2

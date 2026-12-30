@@ -11,7 +11,8 @@ Deliverables land in ``dist/``:
      for PyPI / ``uv tool install``. The version is stamped from the git tag by
      hatch-vcs.
   2. Standalone app — one-file ``Sunatra`` / ``Sunatra.exe`` on Windows/Linux and a
-     ``Sunatra.app`` bundle on macOS (PyInstaller), for end users without Python.
+     ``Sunatra.app`` bundle on macOS (PyInstaller), plus a one-file ``sunatra-cli``,
+     for end users without Python.
   3. Chrome extension — reproducible ``Sunatra-chrome.zip`` for Load unpacked.
 
 Run directly (uv resolves its own environment):
@@ -23,6 +24,7 @@ Run directly (uv resolves its own environment):
 Importable too: ``from build import build_wheel, build_executable, clean``.
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -30,7 +32,7 @@ from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 APP_NAME = "Sunatra"
-ENTRY = ROOT / "sunatra" / "__main__.py"
+CLI_NAME = "sunatra-cli"
 
 
 def _run(cmd: list[str]) -> None:
@@ -58,30 +60,24 @@ def _icon() -> str | None:
     return str(cand) if cand.exists() else None
 
 
-def build_executable() -> None:
-    """Build the standalone app via PyInstaller, inside the project env (uv run)."""
-    args = [
-        "uv",
-        "run",
-        "--extra",
-        "dev",
-        "pyinstaller",
-        str(ENTRY),
-        "--name",
-        APP_NAME,
-        "--noconfirm",
-        "--clean",
-        "--windowed",
-        "--paths",
-        str(ROOT),  # so `import sunatra` resolves
-    ]
-    # One-file everywhere except macOS, where a .app bundle (onedir) is standard.
-    if sys.platform != "darwin":
-        args.append("--onefile")
+def _pyinstaller(entry: str, name: str, *options: str) -> None:
+    """Run PyInstaller inside the project env (uv run)."""
+    args = ["uv", "run", "--extra", "dev", "pyinstaller", str(ROOT / "sunatra" / entry), "--name", name]
+    args += ["--noconfirm", "--clean", "--paths", str(ROOT), *options]
     icon = _icon()
     if icon:
         args += ["--icon", icon]
     _run(args)
+
+
+def build_executable() -> None:
+    """Build the standalone desktop app and the one-file ``sunatra-cli``."""
+    # One-file everywhere except macOS, where a .app bundle (onedir) is standard.
+    # A one-file app unpacks to a temporary folder, which Chrome could not keep loading the extension from.
+    extension = f"{ROOT / 'chrome_extension'}{os.pathsep}sunatra/chrome_extension"
+    layout = ["--add-data", extension] if sys.platform == "darwin" else ["--onefile"]
+    _pyinstaller("__main__.py", APP_NAME, "--windowed", "--collect-data", "sv_ttk", *layout)
+    _pyinstaller("cli.py", CLI_NAME, "--console", "--onefile")
 
 
 def build_chrome() -> None:

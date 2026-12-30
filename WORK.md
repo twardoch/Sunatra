@@ -4,6 +4,13 @@ this_file: WORK.md
 
 # Sunatra revival work log
 
+## 4.1.0: app, command line and panel
+
+- `sunatra-cli scan-local` output matched the desktop app's index byte for byte on a library of 2,085 files, from the checkout, an installed wheel and a frozen macOS build. The extension's own parser accepted it.
+- `sunatra-cli scan-suno` read a complete signed-in library of 2,403 songs, read-only, in 59 seconds. An earlier attempt was rate-limited, which led to the pause-and-resume logic. That logic is covered by unit tests, not by a live rate limit.
+- The desktop workflow (create folder, scan, collect, save index, tag, rerun) ran on disposable copies of real files. `collect` and `tag` have not been applied to the real library.
+- An independent review reported ten defects. Nine were resolved, eight in code and one by documenting **Forget**. Open: a download batch does not pause when Suno rate-limits it.
+
 ## Issue 201 integration
 
 The previous app bundled a direct downloader, a two-stage download/library manifest, playback, a prompt vault, browser token handoff, telemetry, Discord Rich Presence, global media keys and release update checks. The Firefox and Chrome add-ons shared the token handoff. Historical source and tests remain in Git.

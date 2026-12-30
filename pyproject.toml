@@ -11,7 +11,13 @@ requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "Adam Twardoch" }]
 dynamic = ["version"]
-dependencies = ["mutagen>=1.47.0"]
+dependencies = [
+  "darkdetect>=0.8.0",
+  "fire>=0.7.0",
+  "mutagen>=1.47.0",
+  "platformdirs>=4.2.0",
+  "sv-ttk>=2.6.1",
+]
 
 [project.urls]
 Homepage = "https://github.com/twardoch/Sunatra"
@@ -27,6 +33,9 @@ dev = [
 ]
 browser = ["playwrightauthor>=1.0.27 ; python_full_version >= '3.12'"]
 
+[project.scripts]
+sunatra-cli = "sunatra.cli:main"
+
 [project.gui-scripts]
 sunatra = "sunatra.app:main"
 
@@ -39,6 +48,9 @@ version-file = "sunatra/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["sunatra"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"chrome_extension" = "sunatra/chrome_extension"
 
 [tool.hatch.build.targets.sdist]
 include = [

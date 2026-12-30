@@ -176,6 +176,10 @@ export async function fetchLicense(clipId, deviceId) {
 			iv: license.iv,
 			glt: license.glt,
 			mediaUrl,
+			...(typeof clip?.title === "string" ? { title: clip.title } : {}),
+			...(typeof clip?.created_at === "string"
+				? { created_at: clip.created_at }
+				: {}),
 		};
 	} catch (error) {
 		if (error?.name === "TimeoutError")

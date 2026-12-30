@@ -5,6 +5,7 @@ import math
 import os
 import re
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from stat import S_ISREG
@@ -36,6 +37,9 @@ FIELDS = {
     "lyrics": (SUNATRA_LYRICS, "\xa9lyr", "LYRICS"),
 }
 CUSTOM_FIELDS = ("created_at", "tags", "cover_url", "model", "duration", "liked")
+
+
+FILE_ERRORS = (OSError, ValueError, MutagenError)
 
 
 @dataclass(frozen=True)
@@ -82,13 +86,16 @@ def _clip_id(audio: Audio, path: Path) -> str | None:
     return next(iter(ids), None)
 
 
-def _raise_scan_error(error: OSError) -> None:
-    raise error
-
-
 def scan_audio(folder: Path) -> list[LocalAudio]:
-    result = []
-    for directory, _, names in os.walk(folder, onerror=_raise_scan_error):
+    result: list[LocalAudio] = []
+
+    def unreadable(error: OSError) -> None:
+        path = Path(error.filename or folder)
+        if path == Path(folder):
+            raise error
+        result.append(LocalAudio(path, problem=f"Folder skipped: {error.strerror}"))
+
+    for directory, _, names in os.walk(folder, onerror=unreadable):
         for name in names:
             path = Path(directory) / name
             if path.suffix.lower() not in FORMATS or path.is_symlink() or not path.is_file():
@@ -200,6 +207,33 @@ def apply_update(update: TagUpdate) -> bool:
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+def preview_all(rows: list[LocalAudio], clips: dict[str, Clip]) -> tuple[list[TagUpdate], list[str]]:
+    """Return the files whose tags would change, and the files that could not be read."""
+    updates, problems = [], []
+    for audio in rows:
+        if audio.clip_id is None or audio.clip_id not in clips:
+            continue
+        try:
+            update = preview_update(audio, clips[audio.clip_id])
+            if update.fields:
+                updates.append(update)
+        except FILE_ERRORS as error:
+            problems.append(f"{audio.path} — {error}")
+    return updates, problems
+
+
+def apply_all(updates: list[TagUpdate], stopped: Callable[[], bool] = lambda: False) -> tuple[int, list[str]]:
+    changed, problems = 0, []
+    for update in updates:
+        if stopped():
+            break
+        try:
+            changed += apply_update(update)
+        except FILE_ERRORS as error:
+            problems.append(f"{update.audio.path} — {error}")
+    return changed, problems
 
 
 def _write_verified(path: Path, fields: dict[str, str]) -> None:

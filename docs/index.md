@@ -10,5 +10,5 @@ Export your Suno library in Chrome, then match and tag your saved audio in the d
 
 1. [Install Sunatra](install.md).
 1. [Load the Chrome extension and scan your library](extension.md).
-1. Import the saved library JSON in the desktop app and scan your audio folder. Preview and apply tag updates to matched MP3, WAV, M4A/MP4 or FLAC files.
-1. Export a local index from the desktop app and import it in the extension to see which songs are missing from your folder.
+1. Open the desktop app. It compares `Music/Suno` with the newest library export in Downloads, then helps you move new downloads and tag files.
+1. Press **Save index for Chrome** and load the file in the extension to see which songs are missing. `sunatra-cli scan-local` writes the same file.

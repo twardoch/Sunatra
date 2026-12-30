@@ -1,16 +1,25 @@
 // this_file: chrome_extension/library-page.mjs
-import { parseIndex, readSunoPage, scanLibrary } from "./library.mjs";
+import {
+	idsFromNames,
+	parseIndex,
+	readSunoPage,
+	scanLibrary,
+	songName,
+} from "./library.mjs";
 import { openSunoDownload } from "./download.mjs";
 import { fetchLicense } from "./suno-tab.mjs";
 import { decryptMedia, sniffExtension, unwrapLicense } from "./crypto.mjs";
 import { encodeMp3 } from "./audio.mjs";
 import { fetchMedia, runBatch, safeFolder, saveFile } from "./transfer.mjs";
+import { downloadClipById } from "./bridge.mjs";
 
 const byId = (id) => document.getElementById(id);
 const scan = byId("scan");
 const exportButton = byId("export");
 const index = byId("index");
-const missing = byId("missing");
+const folderIndex = byId("folder-index");
+const forget = byId("forget");
+const missing = byId("show-missing");
 const selectAll = byId("select-all");
 const search = byId("search");
 const status = byId("scan-status");
@@ -24,21 +33,29 @@ const summary = byId("summary");
 
 let library;
 let localIds;
+let downloaded = new Set();
 let scanning = false;
 let busy = false;
 let batch;
 let lastPicked;
 const selected = new Set();
 
-const sunoLibraryTabs = () =>
-	chrome.tabs
-		.query({ currentWindow: true, url: "https://suno.com/*" })
-		.then((tabs) =>
-			tabs.filter(
-				(tab) =>
-					tab.url && ["/me", "/library"].includes(new URL(tab.url).pathname),
-			),
+const sunoLibraryTabs = async () => {
+	const query = (scope) =>
+		chrome.tabs.query({ ...scope, url: "https://suno.com/*" });
+	const [current, all] = await Promise.all([
+		query({ currentWindow: true }),
+		query({}),
+	]);
+	const usable = (tabs) =>
+		tabs.filter(
+			(tab) =>
+				tab.url && ["/me", "/library"].includes(new URL(tab.url).pathname),
 		);
+	const preferred = usable(current);
+	const seen = new Set(preferred.map((tab) => tab.id));
+	return [...preferred, ...usable(all).filter((tab) => !seen.has(tab.id))];
+};
 
 function seconds(value) {
 	const total = Number(value);
@@ -53,12 +70,16 @@ function duration(value) {
 	return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+const isPresent = (id) => localIds?.has(id) || downloaded.has(id);
+
 function visibleClips() {
 	const query = search.value.trim().toLowerCase();
+	const show = document.querySelector("input[name=show]:checked").value;
 	return Object.entries(library?.clips ?? {}).filter(
 		([id, clip]) =>
-			(!missing.checked || !localIds?.has(id)) &&
-			[id, clip.title, clip.artist, clip.tags].some((value) =>
+			(show !== "missing" || !isPresent(id)) &&
+			(show !== "liked" || clip.liked) &&
+			[id, clip.title, clip.artist, clip.tags, clip.lyrics].some((value) =>
 				value?.toLowerCase().includes(query),
 			),
 	);
@@ -81,7 +102,7 @@ function renderSelection() {
 			? library?.clips[lastPicked]
 			: undefined;
 	byId("selection").textContent = picked.length
-		? `${picked.length === 1 ? clip?.title || "1 track" : `${picked.length} tracks`}${picked.length > 1 ? ` · ${duration(total)}` : ""}`
+		? `${picked.length === 1 ? clip ? songName(clip) : "1 track" : `${picked.length} tracks`}${picked.length > 1 ? ` · ${duration(total)}` : ""}`
 		: visible.length
 			? "Select tracks"
 			: "No tracks";
@@ -98,24 +119,31 @@ function renderSelection() {
 
 function render() {
 	exportButton.disabled = !library || scanning || busy;
-	missing.disabled = !localIds;
+	missing.disabled = !localIds && !downloaded.size;
+	if (missing.disabled && missing.checked) byId("show-all").checked = true;
+	forget.hidden = missing.disabled;
 	format.disabled = busy;
 	folder.disabled = busy;
 	scan.disabled = scanning || busy;
 	search.disabled = scanning;
-	byId("index-status").textContent = localIds
-		? `Local index loaded · ${localIds.size} tracks`
-		: "Export a local index in the Sunatra desktop app to check which tracks are on disk.";
+	byId("index-status").textContent =
+		[
+			localIds && `${localIds.size} songs on disk`,
+			downloaded.size && `${downloaded.size} downloaded here`,
+		]
+			.filter(Boolean)
+			.join(" · ") ||
+		"Show Sunatra what you already have, and it lists only the songs you need.";
 
 	const entries = Object.entries(library?.clips ?? {});
 	const visible = visibleClips();
-	const missingCount = localIds
-		? entries.filter(([id]) => !localIds.has(id)).length
-		: null;
+	const missingCount = missing.disabled
+		? null
+		: entries.filter(([id]) => !isPresent(id)).length;
 	for (const id of [...selected])
-		if (!entries.some(([known]) => known === id)) selected.delete(id);
+		if (!Object.hasOwn(library?.clips ?? {}, id)) selected.delete(id);
 	byId("count").textContent = library
-		? `${visible.length} of ${entries.length} songs${missingCount === null ? "" : ` · ${missingCount} missing from local index`}`
+		? `${visible.length} of ${entries.length} songs${missingCount === null ? "" : ` · ${missingCount} missing`}`
 		: "Your scanned songs will appear here.";
 	const fragment = document.createDocumentFragment();
 	for (const entry of visible) fragment.append(songRow(entry));
@@ -153,14 +181,18 @@ function songRow([id, clip]) {
 	const title = document.createElement("strong");
 	title.className = "track-title";
 	title.dir = "auto";
-	title.textContent = clip.title || "Untitled";
+	title.textContent = songName(clip);
 	const metadata = document.createElement("div");
 	metadata.className = "track-meta";
 	metadata.dir = "auto";
 	metadata.textContent = [
 		clip.artist,
 		duration(clip.duration) || null,
-		localIds && (localIds.has(id) ? "On disk" : "Missing"),
+		localIds?.has(id)
+			? "On disk"
+			: downloaded.has(id)
+				? "Downloaded"
+				: localIds && "Missing",
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -176,7 +208,7 @@ async function withSunoTab(task) {
 	const suno = tabs.find((tab) => !tab.discarded);
 	if (!suno)
 		throw new Error(
-			"Open your signed-in Suno Library in this window, then try again.",
+			"Open your signed-in Suno Library in Chrome, then try again.",
 		);
 	return task(suno);
 }
@@ -211,7 +243,7 @@ function addJob(clip) {
 	const title = document.createElement("span");
 	title.className = "job-title";
 	title.dir = "auto";
-	title.textContent = clip.title || clip.id;
+	title.textContent = songName(clip);
 	const line = document.createElement("span");
 	line.className = "job-status";
 	line.textContent = "Waiting…";
@@ -252,6 +284,36 @@ function addJob(clip) {
 	};
 }
 
+const transferDeps = {
+	license,
+	fetchMedia,
+	decrypt: decryptMedia,
+	sniffExtension,
+	encodeMp3,
+	unwrapLicense,
+	save: saveFile,
+};
+
+/** Remember saved songs, so they stop counting as missing until the user chooses Forget. */
+async function rememberDownloads(ids) {
+	await navigator.locks.request("sunatra-downloaded", async () => {
+		const stored = await chrome.storage.local.get("downloaded");
+		downloaded = new Set([...(stored.downloaded ?? []), ...ids]);
+		await chrome.storage.local.set({ downloaded: [...downloaded] });
+	});
+}
+
+globalThis.sunatraDownload = async (options) => {
+	const result = await downloadClipById(
+		options?.id,
+		{ format: options?.format, folder: options?.folder },
+		transferDeps,
+	);
+	await rememberDownloads([result.id]);
+	return result;
+};
+globalThis.sunatraScan = runScan;
+
 async function downloadSelected() {
 	// The catalogue key is authoritative; a stored clip may predate the id field.
 	const clips = visibleClips()
@@ -273,17 +335,11 @@ async function downloadSelected() {
 		outcome = await runBatch(
 			clips,
 			{ format: format.value, folder: folder.value },
-			{
-				license,
-				fetchMedia,
-				decrypt: decryptMedia,
-				sniffExtension,
-				encodeMp3,
-				unwrapLicense,
-				save: saveFile,
-			},
+			transferDeps,
 			{
 				begin: (clip) => addJob(clip),
+				// Closing the panel ends the batch, so record each song at once.
+				saved: (clip) => rememberDownloads([clip.id]).catch(() => {}),
 				settled: () => {
 					batch.finished++;
 					renderSelection();
@@ -306,11 +362,11 @@ async function downloadSelected() {
 	}
 }
 
-scan.addEventListener("click", async () => {
+async function runScan() {
 	scanning = true;
 	render();
 	try {
-		await navigator.locks.request(
+		return await navigator.locks.request(
 			"sunatra-library-scan",
 			{ ifAvailable: true },
 			async (lock) => {
@@ -344,19 +400,27 @@ scan.addEventListener("click", async () => {
 					(page, count) => {
 						status.textContent = `Scanning · page ${page} · ${count} unique songs`;
 					},
+					(pause) => {
+						status.textContent = `Suno asked for a pause. Continuing in ${pause} seconds…`;
+					},
 				);
 				await chrome.storage.local.set({ library: completed });
 				library = completed;
 				status.textContent = `Scan complete · ${Object.keys(library.clips).length} songs`;
+				return completed;
 			},
 		);
-	} catch (error) {
-		status.textContent = `Scan failed. ${error.message}${library ? " Your previous completed export is still available." : ""}`;
 	} finally {
 		scanning = false;
 		render();
 	}
-});
+}
+
+scan.addEventListener("click", () =>
+	runScan().catch((error) => {
+		status.textContent = `Scan failed. ${error.message}${library ? " Your previous completed export is still available." : ""}`;
+	}),
+);
 
 byId("open-track").addEventListener("click", async () => {
 	if (!lastPicked) return;
@@ -377,22 +441,59 @@ byId("open-track").addEventListener("click", async () => {
 	}
 });
 
-index.addEventListener("change", async () => {
-	const [file] = index.files;
-	index.value = "";
-	if (!file) return;
-	index.disabled = true;
+async function loadIndex(input, read, problem) {
+	const files = [...input.files];
+	input.value = "";
+	if (!files.length) return;
+	input.disabled = true;
 	try {
-		const ids = parseIndex(JSON.parse(await file.text()));
+		const ids = await read(files);
 		await chrome.storage.local.set({ localIndex: ids });
 		localIds = new Set(ids);
+		missing.checked = true;
 		render();
 	} catch {
-		byId("index-status").textContent =
-			"Could not import this local index. Choose the JSON exported by the Sunatra desktop app.";
+		byId("index-status").textContent = problem;
 	} finally {
-		index.disabled = false;
+		input.disabled = false;
 	}
+}
+
+index.addEventListener("change", () =>
+	loadIndex(
+		index,
+		async ([file]) => parseIndex(JSON.parse(await file.text())),
+		"That is not a Sunatra index. Choose sunatra-local.json from the desktop app or sunatra-cli scan-local.",
+	),
+);
+
+folderIndex.addEventListener("change", () =>
+	loadIndex(
+		folderIndex,
+		async (files) => {
+			const ids = idsFromNames(files.map((file) => file.name));
+			if (!ids.length) throw new Error("no songs");
+			return ids;
+		},
+		"No filename in that folder contains a Suno song ID. Use an index from the desktop app, which also reads tags.",
+	),
+);
+
+forget.addEventListener("click", async () => {
+	await chrome.storage.local.remove(["localIndex", "downloaded"]);
+	localIds = undefined;
+	downloaded = new Set();
+	render();
+});
+
+// sunatra-cli may scan or download from its own page while the panel is open.
+chrome.storage.onChanged.addListener((changes, area) => {
+	if (area !== "local") return;
+	if (changes.library) library = changes.library.newValue;
+	if (changes.localIndex)
+		localIds = changes.localIndex.newValue && new Set(changes.localIndex.newValue);
+	if (changes.downloaded) downloaded = new Set(changes.downloaded.newValue);
+	if (changes.library || changes.localIndex || changes.downloaded) render();
 });
 
 exportButton.addEventListener("click", () => {
@@ -409,7 +510,8 @@ exportButton.addEventListener("click", () => {
 });
 
 search.addEventListener("input", render);
-missing.addEventListener("change", render);
+for (const choice of document.querySelectorAll("input[name=show]"))
+	choice.addEventListener("change", render);
 selectAll.addEventListener("change", () => {
 	for (const [id] of visibleClips()) {
 		if (selectAll.checked) selected.add(id);
@@ -430,11 +532,13 @@ try {
 	const saved = await chrome.storage.local.get([
 		"library",
 		"localIndex",
+		"downloaded",
 		"format",
 		"folder",
 	]);
 	library = saved.library;
 	if (saved.localIndex) localIds = new Set(saved.localIndex);
+	downloaded = new Set(saved.downloaded);
 	if (saved.format === "mp3") format.value = "mp3";
 	if (typeof saved.folder === "string" && saved.folder)
 		folder.value = saved.folder;

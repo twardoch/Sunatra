@@ -1,5 +1,5 @@
 # this_file: sunatra/catalogue.py
-"""Read the Chrome library export and write the desktop's local index."""
+"""Read and write the two JSON files exchanged with the Chrome extension."""
 
 import json
 import math
@@ -44,8 +44,12 @@ def parse_library(payload: object) -> dict[str, Clip]:
         stamp = payload["exported_at"]
         if not isinstance(stamp, str) or "T" not in stamp:
             raise ValueError("Expected an ISO timestamp for exported_at.")
-        datetime.fromisoformat(stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp)
+        _timestamp(stamp)
     return {clip_id: _parse_clip(clip_id, metadata) for clip_id, metadata in payload["clips"].items()}
+
+
+def _timestamp(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp)
 
 
 def _parse_clip(clip_id: str, metadata: object) -> Clip:
@@ -84,24 +88,45 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def read_library(path: Path) -> dict[str, Clip]:
+def load_export(path: Path) -> tuple[dict[str, Clip], datetime | None]:
+    """Return validated clips and the time the export was made, when recorded."""
     with path.open(encoding="utf-8") as file:
         try:
-            return parse_library(json.load(file, object_pairs_hook=_unique_object))
+            payload = json.load(file, object_pairs_hook=_unique_object)
+            clips = parse_library(payload)
         except RecursionError as error:
             raise ValueError("The export contains excessively nested JSON.") from error
+    return clips, _timestamp(payload["exported_at"]) if "exported_at" in payload else None
 
 
-def write_local_index(path: Path, clip_ids: set[str]) -> None:
+def read_library(path: Path) -> dict[str, Clip]:
+    return load_export(path)[0]
+
+
+def local_index_text(clip_ids: set[str]) -> str:
+    """The exact file the extension imports, whether the app or the CLI writes it."""
     if any(not UUID_PATTERN.fullmatch(clip_id) or clip_id != clip_id.lower() for clip_id in clip_ids):
         raise ValueError("Local index requires lowercase UUIDs.")
+    return json.dumps({"schema": LOCAL_SCHEMA, "clip_ids": sorted(clip_ids)}, indent=2) + "\n"
+
+
+def library_text(payload: dict[str, object]) -> str:
+    """Serialize a library in the format the extension exports."""
+    parse_library(payload)
+    return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+
+
+def write_atomic(path: Path, text: str) -> None:
     temporary = None
     try:
         with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as file:
             temporary = Path(file.name)
-            json.dump({"schema": LOCAL_SCHEMA, "clip_ids": sorted(clip_ids)}, file, indent=2)
-            file.write("\n")
+            file.write(text)
         os.replace(temporary, path)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+def write_local_index(path: Path, clip_ids: set[str]) -> None:
+    write_atomic(path, local_index_text(clip_ids))

@@ -9,6 +9,15 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-31
+
+- Rebuilt the desktop window. It opens on `Music/Suno`, scans it, loads the newest library export from that folder or Downloads, and shows what is on disk and missing. One suggested next step replaces the grid of nine buttons; the rest moved to menus. Untitled songs show their first sung line.
+- Added `sunatra-cli scan-local [folder]`, which prints the same index JSON as the desktop app, plus `scan-suno`, `status`, `songs`, `tag`, `collect`, `browser`, `extension` and `credits`. The command line now uses Fire. `tag` and `collect` preview unless given `--apply`, and a mistyped flag is rejected before any work starts.
+- Added `collect` to the app and the CLI. It moves new songs from `Downloads/Suno` into the library folder, one copy per song, without replacing files.
+- The side panel can read a folder directly, offers All, Missing and Liked filters, and remembers what it downloaded, so finished songs no longer count as missing. A rate-limited scan pauses and resumes instead of starting over.
+- `sunatra-cli download` finds the extension while its service worker sleeps.
+- Installed wheels and the macOS app include the Chrome extension. Release archives include a standalone `sunatra-cli`. CI uses uv's Python, because the macOS runner's Homebrew Python has no Tk.
+- Added `sunatra-cli download <song-ID>`, which drives the unpacked extension in Sunatra's signed-in Chrome for Testing profile through PlaywrightAuthor to save one song's player audio (original container or local MP3) without spending a download credit. It reuses the side panel's license, decrypt and save pipeline, including title and creation-time filenames, and searches all windows for a signed-in Suno Library tab.
 - Name Chrome downloads with the UTC Suno creation time, title when available, and full clip UUID. Match that final UUID in the desktop scanner, including when a title contains another UUID or Chrome adds a copy number.
 
 ## [4.0.0] - 2026-11-29

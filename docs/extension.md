@@ -11,9 +11,11 @@ From the source checkout, `uv run --python 3.14 --extra browser python -m sunatr
 1. In Chrome, open `chrome://extensions/`, turn on **Developer mode**, and choose **Load unpacked**. Select the `chrome_extension` folder from the source checkout or from the extracted Chrome ZIP.
 1. Sign in to `suno.com` as usual. Open Sunatra from Chrome's toolbar and start a library scan in its side panel.
 1. Save the library JSON once the scan completes. It can contain private song titles and lyrics.
-1. Import the JSON into the Sunatra desktop app and scan your audio folder. Export a local index from the app and load it in the extension.
-1. Filter for songs absent from the local index. Tick one track, several, or **All**, then press **Download**. Songs save into `Downloads/Suno` unless you change the folder. Choose **Original** for the untouched file, or **MP3 320 kbps** to convert.
-1. Put the downloaded files in your audio folder, rescan it in Sunatra, and load the refreshed index in Chrome.
+1. Tell the panel what you have. **Read my folder** takes song IDs from filenames. **Load index** takes `sunatra-local.json` from the desktop app or `sunatra-cli scan-local`, which also read tags.
+1. Choose **Missing**. Tick one track, several, or **Select all**, then press **Download**. Songs save into `Downloads/Suno` unless you change the folder. Choose **Original** for the untouched file, or **MP3 320 kbps** to convert.
+1. Open the desktop app and choose **Move here**, or run `sunatra-cli collect --apply`, to bring the downloads into your library folder.
+
+Downloaded songs stop counting as missing straight away. If you delete one, press **Forget** and load your index again. If Suno rate-limits a scan, the panel pauses and continues from the same page.
 
 ## What the download does
 
@@ -23,8 +25,8 @@ Sunatra licenses the song and fetches its encrypted media through your signed-in
 
 **Open in Suno ↗** still opens the track and prepares Suno's own Download menu when you want the official flow. That one asks for a format and spends a download credit.
 
-Downloads need the Suno Library tab in the same window. A batch stops seeing the tab if it is closed mid-run; songs still pending then fail individually.
+Downloads need an open Suno Library tab. A batch stops seeing the tab if it is closed mid-run; songs still pending then fail individually.
 
-If you have an authorized `mcx-suno-mcpo` installation on your PATH, use **Check download credits** in the desktop app to read the remaining download credits. Suno tracks generation credits separately.
+If you have an authorized `mcx-suno-mcpo` installation on your PATH, use **Suno › Check Download Credits** in the desktop app or `sunatra-cli credits` to read the remaining download credits. Suno tracks generation credits separately.
 
 [Suno download help](https://help.suno.com/en/articles/2409921)

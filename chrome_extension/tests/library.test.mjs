@@ -1,7 +1,13 @@
 // this_file: chrome_extension/tests/library.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIndex, readSunoPage, scanLibrary } from "../library.mjs";
+import {
+	idsFromNames,
+	parseIndex,
+	readSunoPage,
+	scanLibrary,
+	songName,
+} from "../library.mjs";
 
 const first = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -269,3 +275,68 @@ for (const switchDuring of ["identity lookup", "final response"]) {
 		assert.strictEqual(saved, oldLibrary);
 	});
 }
+
+test("folder names yield clip IDs by the desktop scanner's rules", () => {
+	assert.deepEqual(
+		idsFromNames([
+			`261129123456 - Title ${second} [${first.toUpperCase()}] (1).mp4`,
+			`My song ${second}.mp3`,
+			`${second}.wav`,
+			`${first} ${second}.mp3`,
+			`${owner}.txt`,
+			`f${owner}.mp3`,
+			"no id.mp3",
+		]),
+		[first, second],
+	);
+});
+
+test("an untitled song is named by its first sung line", () => {
+	assert.equal(songName({ title: "  A\n B " }), "A B");
+	assert.equal(
+		songName({ title: " ", lyrics: "[Verse]\n(ooh)\n  Hello there \nx" }),
+		"“Hello there”",
+	);
+	assert.equal(songName({ lyrics: "[Instrumental]" }), "Untitled");
+	assert.equal(songName({}), "Untitled");
+});
+
+test("a rate-limited scan pauses and resumes on the same page", async () => {
+	const limited = { error: "slow down", rate_limited: true, retry_after: 45 };
+	const answers = [
+		{ clips: [{ id: first }], has_more: true, next_cursor: "two" },
+		limited,
+		{ clips: [{ id: second }], has_more: false },
+	];
+	const cursors = [];
+	const waits = [];
+	const data = await scanLibrary(
+		(cursor) => {
+			cursors.push(cursor);
+			return answers.shift();
+		},
+		() => {},
+		() => {},
+		async (seconds) => waits.push(seconds),
+	);
+	assert.deepEqual(cursors, [null, "two", "two"]);
+	assert.deepEqual(waits, [45]);
+	assert.deepEqual(Object.keys(data.clips), [first, second]);
+});
+
+test("a scan gives up after three pauses", async () => {
+	let calls = 0;
+	await assert.rejects(
+		scanLibrary(
+			() => {
+				calls += 1;
+				return { error: "slow down", rate_limited: true };
+			},
+			() => {},
+			() => {},
+			async () => {},
+		),
+		/slow down/,
+	);
+	assert.equal(calls, 4);
+});

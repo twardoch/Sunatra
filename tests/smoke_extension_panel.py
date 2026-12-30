@@ -34,7 +34,12 @@ from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "chrome_extension"
-TMP = Path(os.environ["TMPDIR"]) / "opencode"
+sys.path.insert(0, str(ROOT))
+
+from sunatra.bridge import _extension_id  # noqa: E402
+
+TMP = Path(os.environ.get("TMPDIR", "/tmp")) / "sunatra-smoke"
+TMP.mkdir(parents=True, exist_ok=True)
 
 
 def find_chrome() -> Path:
@@ -176,6 +181,12 @@ async def main() -> int:
                 )
             if url.endswith("/a/api/mango/rights"):
                 return await route.fulfill(json={"key": wrap(KEY), "iv": wrap(IV)})
+            if url.endswith("/a/api/session/"):
+                return await route.fulfill(json={"user": {"id": OWNER}})
+            if url.endswith("/a/api/feed/v3"):
+                return await route.fulfill(
+                    json={"clips": [{"id": CLIP, "user_id": OWNER, "title": TITLE}], "has_more": False}
+                )
             if url.startswith("https://cdn1.suno.ai/"):
                 return await route.fulfill(
                     body=CIPHER, content_type="audio/mp4", headers={"content-length": str(len(CIPHER))}
@@ -187,6 +198,8 @@ async def main() -> int:
         worker = (
             context.service_workers[0] if context.service_workers else await context.wait_for_event("serviceworker")
         )
+        id_ok = _extension_id(EXT) == worker.url.split("/")[2]
+        print("extension ID computed from its path:", id_ok)
         page = await context.new_page()
         page.on("console", lambda msg: msg.type == "error" and errors.append(msg.text))
         page.on("pageerror", lambda err: errors.append(str(err)))
@@ -221,6 +234,11 @@ async def main() -> int:
             TITLE.encode("utf-16-le") in mp3_bytes,
         )
         print("summary:", await page.inner_text("#summary"))
+        remembered = (await page.evaluate("chrome.storage.local.get('downloaded')"))["downloaded"] == [CLIP]
+        print("remembered as downloaded:", remembered, await page.inner_text(".track-meta"))
+        scanned = await page.evaluate("globalThis.sunatraScan()")
+        scan_ok = scanned["schema"] == "sunatra.library.v1" and scanned["clips"] == {CLIP: {"title": TITLE}}
+        print("sunatra-cli scan hook:", scan_ok)
         print("errors:", errors)
         # Chrome derives the extension from the MIME type here, so audio/mp4 lands as .mp4.
         ok = (
@@ -230,6 +248,9 @@ async def main() -> int:
             and mp3_bytes[:3] == b"ID3"
             and len(mp3_bytes) > 1000
             and TITLE.encode("utf-16-le") in mp3_bytes
+            and remembered
+            and scan_ok
+            and id_ok
             and not errors
         )
         await context.close()

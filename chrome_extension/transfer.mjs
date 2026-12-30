@@ -150,7 +150,7 @@ export async function processClip(clip, { format, folder, stem }, job, deps) {
 /**
  * Download the given clips one at a time. A failure names its cause and the
  * batch carries on. `begin(clip)` may return the job hooks used above;
- * `settled(clip, outcome)` runs after every song.
+ * `saved(clip)` runs after each success and `settled(clip)` after every song.
  */
 export async function runBatch(clips, options, deps, hooks = {}) {
 	const folder = safeFolder(options.folder ?? "");
@@ -168,6 +168,7 @@ export async function runBatch(clips, options, deps, hooks = {}) {
 			);
 			job.done?.(`Saved: ${result.savedPath}`);
 			saved.push({ clip, ...result });
+			await hooks.saved?.(clip);
 		} catch (error) {
 			job.fail?.(`Failed: ${error.message}`);
 			failed.push({ clip, message: error.message });

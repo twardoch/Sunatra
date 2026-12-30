@@ -16,7 +16,11 @@ Sunatra uses the Suno clip UUID to identify audio. Check the filename and existi
 
 ## A song I opened on Suno is still missing
 
-Finish the download on Suno, move the completed file into the scanned folder, export a fresh local index from the desktop app, and load that index in Chrome.
+Finish the download on Suno, move the completed file into your library folder, press **Save index for Chrome** in the desktop app, and load that index in Chrome.
+
+## Typing `sunatra` opens the old app
+
+An earlier version is still installed as a uv tool. Run `uv tool uninstall sunatra`, or `./install.py` from the checkout to replace it.
 
 ## A panel download fails
 

@@ -123,16 +123,64 @@ button:disabled {
 #index-status {
 	margin-top: 0.5rem;
 }
-.tools details {
+.local {
+	margin-top: 0.7rem;
+	border-top: 1px solid var(--line);
+	padding-top: 0.2rem;
+}
+.local .actions {
 	margin-top: 0.5rem;
 }
-.import {
-	display: block;
-	margin-top: 0.4rem;
+.local .link {
+	flex: none;
 }
-.import input {
-	display: block;
-	width: 100%;
+.button {
+	display: grid;
+	place-items: center;
+	min-height: 2.1rem;
+	border: 1px solid var(--line);
+	border-radius: 0.65rem;
+	padding: 0.2rem 0.6rem;
+	background: var(--bg);
+	cursor: pointer;
+}
+.button:hover,
+button:not(:disabled, .primary, .link):hover {
+	border-color: #6d5878;
+}
+.button input,
+.segments input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+.button:has(:focus-visible),
+.segments label:has(:focus-visible) {
+	outline: 2px solid #ffd4ec;
+	outline-offset: 2px;
+}
+.segments {
+	display: flex;
+	border: 1px solid var(--line);
+	border-radius: 0.65rem;
+	padding: 0.15rem;
+}
+.segments label {
+	border-radius: 0.5rem;
+	padding: 0.15rem 0.7rem;
+	cursor: pointer;
+}
+.segments label:has(:checked) {
+	background: #4a3050;
+	font-weight: 650;
+}
+.segments label:has(:disabled) {
+	opacity: 0.45;
+	cursor: default;
+}
+#count {
+	margin-top: 0.45rem;
 }
 .catalogue {
 	display: grid;
@@ -159,6 +207,10 @@ input[type="radio"] {
 	margin: 0;
 	padding: 0.1rem 0.6rem 0.6rem;
 	list-style: none;
+}
+.track {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 3.45rem;
 }
 .track label {
 	display: grid;

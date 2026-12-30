@@ -14,13 +14,69 @@ export function parseIndex(data) {
 	return [...new Set(data.clip_ids.map((id) => id.toLowerCase()))];
 }
 
-export async function scanLibrary(loadPage, onProgress) {
+const AUDIO = /\.(?:mp3|wav|wave|m4a|mp4|flac)$/i;
+const DOWNLOAD_NAME =
+	/^\d{12}(?: - .+)? \[([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\](?: \(\d+\))?$/i;
+const ANY_ID =
+	/(?<![0-9a-f])[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![0-9a-f])/gi;
+
+/** Clip IDs named by audio files, by the same filename rules as the desktop scanner. */
+export function idsFromNames(names) {
+	const ids = new Set();
+	for (const name of names) {
+		if (!AUDIO.test(name)) continue;
+		const stem = name.replace(AUDIO, "");
+		const found = new Set(
+			(DOWNLOAD_NAME.exec(stem)?.slice(1) ?? stem.match(ANY_ID) ?? []).map(
+				(id) => id.toLowerCase(),
+			),
+		);
+		if (found.size === 1) ids.add([...found][0]);
+	}
+	return [...ids];
+}
+
+/** The title, or the first sung line for the many songs Suno leaves untitled. */
+export function songName(clip) {
+	const title = clip.title?.replace(/\s+/g, " ").trim();
+	if (title) return title;
+	const sung = clip.lyrics
+		?.split("\n")
+		.map((line) => line.trim())
+		.find((line) => line && !/^[[(]/.test(line));
+	return sung ? `“${Array.from(sung).slice(0, 60).join("")}”` : "Untitled";
+}
+
+// Suno allows a few dozen quick page reads, then asks callers to slow down.
+const RATE_LIMIT_WAITS = [30, 60, 120];
+
+const sleep = (seconds) =>
+	new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+/** Read one page, waiting and resuming when Suno asks the scan to slow down. */
+async function loadPatiently(loadPage, cursor, onWait, wait) {
+	for (const seconds of RATE_LIMIT_WAITS) {
+		const result = await loadPage(cursor);
+		if (!result?.rate_limited) return result;
+		const pause = Math.min(Math.max(result.retry_after || 0, seconds), 300);
+		onWait(pause);
+		await wait(pause);
+	}
+	return loadPage(cursor);
+}
+
+export async function scanLibrary(
+	loadPage,
+	onProgress,
+	onWait = () => {},
+	wait = sleep,
+) {
 	const clips = {};
 	const seen = new Set();
 	let account;
 	let cursor = null;
 	for (let page = 1; ; page += 1) {
-		const result = await loadPage(cursor);
+		const result = await loadPatiently(loadPage, cursor, onWait, wait);
 		if (result?.error) throw new Error(result.error);
 		if (!Array.isArray(result?.clips) || typeof result.has_more !== "boolean") {
 			throw new Error("Suno returned an unexpected library page.");
@@ -57,8 +113,14 @@ export async function readSunoPage(cursor, deviceId) {
 	const changed = { error: "Your Suno account changed during the scan." };
 	const signedOut = {
 		error:
-			"No active Suno session was available. Open your signed-in Suno Library in this window and reload it.",
+			"No active Suno session was available. Open your signed-in Suno Library in Chrome and reload it.",
 	};
+
+	const rateLimited = (response) => ({
+		error: "Suno rate-limited the scan. Wait before trying again.",
+		rate_limited: true,
+		retry_after: Number(response.headers?.get("retry-after")) || 0,
+	});
 
 	// Suno's current web app uses a native session provider instead of window.Clerk.
 	function activeSession() {
@@ -128,9 +190,7 @@ export async function readSunoPage(cursor, deviceId) {
 		if (!identity.ok) {
 			if (identity.status === 401 || identity.status === 403) return signedOut;
 			if (identity.status === 429)
-				return {
-					error: "Suno rate-limited the scan. Wait before trying again.",
-				};
+				return rateLimited(identity);
 			return {
 				error: `Suno session request failed (HTTP ${identity.status}).`,
 			};
@@ -159,9 +219,7 @@ export async function readSunoPage(cursor, deviceId) {
 		if (!sessionIsCurrent()) return changed;
 		if (!response.ok) {
 			if (response.status === 429)
-				return {
-					error: "Suno rate-limited the scan. Wait before trying again.",
-				};
+				return rateLimited(response);
 			return {
 				error: `Suno library request failed (HTTP ${response.status}).`,
 			};
