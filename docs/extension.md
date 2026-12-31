@@ -15,11 +15,11 @@ From the source checkout, `uv run --python 3.14 --extra browser python -m sunatr
 1. Choose **Missing**. Tick one track, several, or **Select all**, then press **Download**. Songs save into `Downloads/Suno` unless you change the folder. Choose **Original** for the untouched file, or **MP3 320 kbps** to convert.
 1. Open the desktop app and choose **Move here**, or run `sunatra-cli collect --apply`, to bring the downloads into your library folder.
 
-Downloaded songs stop counting as missing straight away. If you delete one, press **Forget** and load your index again. If Suno rate-limits a scan, the panel pauses and continues from the same page.
+Downloaded songs stop counting as missing straight away. If you delete one, press **Forget** and load your index again. If Suno rate-limits a scan or a download, the panel pauses and continues from the same page or song.
 
 ## What the download does
 
-Sunatra licenses the song and fetches its encrypted media through your signed-in Suno tab, decrypts it in the extension, and saves it. This is the player's own streamed file, so it does not spend Suno's download credits and needs no confirmation dialog. Songs download one at a time; a failure names its reason and the rest carry on. Saved songs are unticked, and whatever stays ticked is what did not make it.
+Sunatra licenses the song and fetches its encrypted media through your signed-in Suno tab, decrypts it in the extension, and saves it. This is the player's own streamed file, so it does not spend Suno's download credits and needs no confirmation dialog. Songs download one at a time; a failure names its reason and the rest carry on. If Suno still refuses after three pauses, the batch stops there and the remaining songs stay ticked. Saved songs are unticked, and whatever stays ticked is what did not make it.
 
 **Original** saves the decrypted file with the extension its own first bytes call for. **MP3** decodes that audio and encodes it with the bundled LAME encoder, writing the title into the file. An existing file is never overwritten; Chrome adds a number.
 

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { downloadClipById, normalizeClipId } from "../bridge.mjs";
+import { RateLimitError } from "../patience.mjs";
 
 const id = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA";
 
@@ -74,4 +75,41 @@ test("invalid IDs and formats fail before licensing", async () => {
 		/original or mp3/,
 	);
 	assert.equal(called, false);
+});
+
+test("a rate-limited song waits, and a refused media file shares its pauses", async () => {
+	const waits = [];
+	let licenses = 0;
+	let fetches = 0;
+	const { saved, ...stubs } = deps({ wait: async (s) => waits.push(s) });
+	const { license, fetchMedia } = stubs;
+	stubs.license = async (clip) => {
+		if (++licenses === 1) throw new RateLimitError("slow down");
+		return license(clip);
+	};
+	stubs.fetchMedia = async (...args) => {
+		if (++fetches === 1) throw new RateLimitError("slow down");
+		return fetchMedia(...args);
+	};
+	await downloadClipById(id, {}, stubs);
+	assert.deepEqual(waits, [30, 60]);
+	assert.equal(licenses, 3);
+	assert.equal(saved.length, 1);
+});
+
+test("a song that stays rate-limited gives up after one set of pauses", async () => {
+	const waits = [];
+	const announced = [];
+	await assert.rejects(
+		downloadClipById(id, {}, deps({
+			wait: async (s) => waits.push(s),
+			onWait: (s) => announced.push(s),
+			license: async () => {
+				throw new RateLimitError("slow down");
+			},
+		})),
+		/slow down/,
+	);
+	assert.deepEqual(waits, [30, 60, 120]);
+	assert.deepEqual(announced, waits);
 });

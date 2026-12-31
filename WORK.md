@@ -4,12 +4,17 @@ this_file: WORK.md
 
 # Sunatra revival work log
 
+## 4.1.1: rate-limited downloads
+
+- The smoke test loads the extension in Chrome for Testing against a faked Suno that refuses the first song request and the first license request. The panel asked for pauses of 30 and 60 seconds, which the test fast-forwards, then saved the song. An earlier run waited the full 90 seconds.
+- An independent review found three command-line defects, all fixed before release. No download has run against live Suno since the change.
+
 ## 4.1.0: app, command line and panel
 
 - `sunatra-cli scan-local` output matched the desktop app's index byte for byte on a library of 2,085 files, from the checkout, an installed wheel and a frozen macOS build. The extension's own parser accepted it.
 - `sunatra-cli scan-suno` read a complete signed-in library of 2,403 songs, read-only, in 59 seconds. An earlier attempt was rate-limited, which led to the pause-and-resume logic. That logic is covered by unit tests, not by a live rate limit.
 - The desktop workflow (create folder, scan, collect, save index, tag, rerun) ran on disposable copies of real files. `collect` and `tag` have not been applied to the real library.
-- An independent review reported ten defects. Nine were resolved, eight in code and one by documenting **Forget**. Open: a download batch does not pause when Suno rate-limits it.
+- An independent review reported ten defects. Nine were resolved, eight in code and one by documenting **Forget**. 4.1.1 resolved the tenth, the rate-limited download batch.
 
 ## Issue 201 integration
 

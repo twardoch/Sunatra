@@ -8,7 +8,8 @@
  * Suno's player licensing endpoint for its content key and IV. The token that
  * signed the license comes back too: the key is wrapped under SHA-256 of it.
  *
- * Returned shape: { token, key, iv, glt, mediaUrl } or { error }.
+ * Returned shape: { token, key, iv, glt, mediaUrl } or { error }. A 429 adds
+ * { rate_limited, retry_after } so the caller can pause and ask again.
  * Never rejects: a rejected promise does not reach the caller.
  */
 
@@ -89,6 +90,12 @@ export async function fetchLicense(clipId, deviceId) {
 		return null;
 	}
 
+	const rateLimited = (response) => ({
+		error: "Suno rate-limited the download. Wait before trying again.",
+		rate_limited: true,
+		retry_after: Number(response.headers.get("retry-after")) || 0,
+	});
+
 	const headers = (token) => ({
 		authorization: `Bearer ${token}`,
 		"content-type": "application/json",
@@ -131,6 +138,7 @@ export async function fetchLicense(clipId, deviceId) {
 		if (!stillSignedIn()) return { error: changed };
 		if (clipResponse.status === 401 || clipResponse.status === 403)
 			return { error: signedOut };
+		if (clipResponse.status === 429) return rateLimited(clipResponse);
 		if (!clipResponse.ok)
 			return {
 				error: `Suno could not describe the song (HTTP ${clipResponse.status}).`,
@@ -163,6 +171,7 @@ export async function fetchLicense(clipId, deviceId) {
 		if (!stillSignedIn()) return { error: changed };
 		if (licenseResponse.status === 401 || licenseResponse.status === 403)
 			return { error: signedOut };
+		if (licenseResponse.status === 429) return rateLimited(licenseResponse);
 		if (!licenseResponse.ok)
 			return {
 				error: `Suno refused a license (HTTP ${licenseResponse.status}).`,

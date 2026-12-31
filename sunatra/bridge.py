@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 import time
 from pathlib import Path
@@ -102,6 +103,18 @@ def _extension_page(context):
     return page, True
 
 
+def _plain_message(error: Exception) -> str:
+    """Playwright wraps the extension's own message as "Page.evaluate: SomeError: …" plus a stack trace."""
+    first = str(error).splitlines()[0] if str(error) else type(error).__name__
+    return re.sub(r"^Page\.evaluate: (?:\w*Error: )?", "", first)
+
+
+def _relay(message) -> None:
+    """Print the extension's progress notes, such as a rate-limit pause, without touching JSON on stdout."""
+    if message.type == "info":
+        print(message.text, file=sys.stderr, flush=True)
+
+
 def _call_extension(function: str, options: dict, *, profile: str, wait_seconds: float, browser_factory=None):
     """Run one of the extension page's published functions in the persistent Chrome profile."""
     gated_errors: tuple[type[Exception], ...] = (OSError,)
@@ -125,19 +138,19 @@ def _call_extension(function: str, options: dict, *, profile: str, wait_seconds:
             context = browser.contexts[0]
             _ensure_suno_page(context, wait_seconds)
             page, opened = _extension_page(context)
+            page.on("console", _relay)
             try:
                 page.wait_for_function(f"typeof globalThis.{function} === 'function'", timeout=15_000)
                 return page.evaluate(f"async (options) => await globalThis.{function}(options)", options)
             finally:
+                page.remove_listener("console", _relay)
                 if opened:
                     try:
                         page.close()
                     except Exception:
                         pass
     except gated_errors as error:
-        # Playwright wraps the extension's own message as "Page.evaluate: Error: …" plus a stack trace.
-        message = str(error).splitlines()[0] if str(error) else type(error).__name__
-        raise ValueError(message.removeprefix("Page.evaluate: ").removeprefix("Error: ")) from error
+        raise ValueError(_plain_message(error)) from error
 
 
 def download_with_browser(

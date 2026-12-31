@@ -167,8 +167,14 @@ async def main() -> int:
             ]
         )
 
+        # The first song and license requests are rate-limited, so the first download pauses twice (30 s, then 60 s).
+        limited = ["/a/api/clip/" + CLIP, "/a/api/mango/rights"]
+
         async def route(route):
             url = route.request.url
+            if limited and url.endswith(limited[0]):
+                limited.pop(0)
+                return await route.fulfill(status=429, body="slow down")
             if url.endswith("/a/api/clip/" + CLIP):
                 return await route.fulfill(
                     json={
@@ -203,6 +209,18 @@ async def main() -> int:
         page = await context.new_page()
         page.on("console", lambda msg: msg.type == "error" and errors.append(msg.text))
         page.on("pageerror", lambda err: errors.append(str(err)))
+        # Record the rate-limit pauses but fast-forward through them.
+        await page.add_init_script("""
+            globalThis.pauses = [];
+            const realTimeout = globalThis.setTimeout;
+            globalThis.setTimeout = (task, delay, ...rest) => {
+                if (delay >= 30_000 && location.protocol === "chrome-extension:") {
+                    globalThis.pauses.push(delay);
+                    delay = 50;
+                }
+                return realTimeout(task, delay, ...rest);
+            };
+        """)
         await page.goto(f"chrome-extension://{worker.url.split('/')[2]}/library.html")
         await page.evaluate(
             """library => chrome.storage.local.set({ library })""",
@@ -218,6 +236,9 @@ async def main() -> int:
         await page.wait_for_selector("#tracks input[type=checkbox]")
 
         original = await save(page, "original")
+        pauses = await page.evaluate("globalThis.pauses")
+        pause_ok = not limited and pauses == [30_000, 60_000]
+        print("paused for both rate limits:", pause_ok, pauses)
         original_bytes = original.read_bytes()
         print("original:", original.name, len(original_bytes), "bytes-ok:", original_bytes == PLAIN)
         print("original stays ticked-free:", await page.inner_text("#selection"))
@@ -251,6 +272,7 @@ async def main() -> int:
             and remembered
             and scan_ok
             and id_ok
+            and pause_ok
             and not errors
         )
         await context.close()

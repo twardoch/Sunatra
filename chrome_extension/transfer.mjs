@@ -12,11 +12,17 @@
  */
 
 import { batchStems, safeFolder, safeName } from "./naming.mjs";
+import { patiently, pauseMessage, RateLimitError } from "./patience.mjs";
 
 export async function fetchMedia(url, onProgress) {
 	if (new URL(url).protocol !== "https:")
 		throw new Error("Expected an HTTPS media URL");
 	const response = await fetch(url, { credentials: "omit", cache: "no-store" });
+	if (response.status === 429)
+		throw new RateLimitError(
+			"The media server rate-limited the download. Wait before trying again.",
+			response.headers.get("retry-after"),
+		);
 	if (!response.ok)
 		throw new Error(`The media server returned HTTP ${response.status}`);
 	const type = (response.headers.get("content-type") ?? "").toLowerCase();
@@ -149,7 +155,9 @@ export async function processClip(clip, { format, folder, stem }, job, deps) {
 
 /**
  * Download the given clips one at a time. A failure names its cause and the
- * batch carries on. `begin(clip)` may return the job hooks used above;
+ * batch carries on. A rate limit pauses the batch and retries the same song
+ * with a fresh license; if Suno still refuses after the last pause, the
+ * remaining songs fail without being requested. `begin(clip)` may return the job hooks used above;
  * `saved(clip)` runs after each success and `settled(clip)` after every song.
  */
 export async function runBatch(clips, options, deps, hooks = {}) {
@@ -157,19 +165,28 @@ export async function runBatch(clips, options, deps, hooks = {}) {
 	const stems = batchStems(clips);
 	const saved = [];
 	const failed = [];
+	let refused = false;
 	for (const [index, clip] of clips.entries()) {
 		const job = hooks.begin?.(clip, index) ?? { status() {}, progress() {} };
 		try {
-			const result = await processClip(
-				clip,
-				{ ...options, folder, stem: stems.get(clip.id) },
-				job,
-				deps,
+			if (refused)
+				throw new Error("Not started, because Suno is still rate-limiting.");
+			const result = await patiently(
+				() =>
+					processClip(
+						clip,
+						{ ...options, folder, stem: stems.get(clip.id) },
+						job,
+						deps,
+					),
+				(seconds) => job.status?.(pauseMessage(seconds)),
+				deps.wait,
 			);
 			job.done?.(`Saved: ${result.savedPath}`);
 			saved.push({ clip, ...result });
 			await hooks.saved?.(clip);
 		} catch (error) {
+			refused ||= error instanceof RateLimitError;
 			job.fail?.(`Failed: ${error.message}`);
 			failed.push({ clip, message: error.message });
 		}

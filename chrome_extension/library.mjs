@@ -1,4 +1,6 @@
 // this_file: chrome_extension/library.mjs
+import { patiently, RateLimitError } from "./patience.mjs";
+
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export function parseIndex(data) {
@@ -47,36 +49,27 @@ export function songName(clip) {
 	return sung ? `“${Array.from(sung).slice(0, 60).join("")}”` : "Untitled";
 }
 
-// Suno allows a few dozen quick page reads, then asks callers to slow down.
-const RATE_LIMIT_WAITS = [30, 60, 120];
-
-const sleep = (seconds) =>
-	new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-
-/** Read one page, waiting and resuming when Suno asks the scan to slow down. */
-async function loadPatiently(loadPage, cursor, onWait, wait) {
-	for (const seconds of RATE_LIMIT_WAITS) {
-		const result = await loadPage(cursor);
-		if (!result?.rate_limited) return result;
-		const pause = Math.min(Math.max(result.retry_after || 0, seconds), 300);
-		onWait(pause);
-		await wait(pause);
-	}
-	return loadPage(cursor);
-}
-
 export async function scanLibrary(
 	loadPage,
 	onProgress,
 	onWait = () => {},
-	wait = sleep,
+	wait,
 ) {
 	const clips = {};
 	const seen = new Set();
 	let account;
 	let cursor = null;
 	for (let page = 1; ; page += 1) {
-		const result = await loadPatiently(loadPage, cursor, onWait, wait);
+		const result = await patiently(
+			async () => {
+				const answer = await loadPage(cursor);
+				if (answer?.rate_limited)
+					throw new RateLimitError(answer.error, answer.retry_after);
+				return answer;
+			},
+			onWait,
+			wait,
+		);
 		if (result?.error) throw new Error(result.error);
 		if (!Array.isArray(result?.clips) || typeof result.has_more !== "boolean") {
 			throw new Error("Suno returned an unexpected library page.");

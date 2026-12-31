@@ -44,12 +44,16 @@ class FakePage:
         self.closed = False
         self.front = False
         self.evaluated = []
+        self.listeners = []
 
     def evaluate(self, expression, arg=None):
         if expression == bridge._SIGNED_IN_JS:
             return self.signed_in
         if "sunatraDownload" in expression and "async" in expression:
             self.evaluated.append(arg)
+            for listener in self.listeners:
+                listener(SimpleNamespace(type="info", text="Continuing in 30 seconds…"))
+                listener(SimpleNamespace(type="error", text="noise"))
             return {
                 "id": arg["id"],
                 "savedPath": "/Downloads/Suno/test.m4a",
@@ -61,6 +65,13 @@ class FakePage:
     def wait_for_function(self, selector, timeout=None):
         assert "sunatraDownload" in selector
 
+    def on(self, event, listener):
+        assert event == "console"
+        self.listeners.append(listener)
+
+    def remove_listener(self, event, listener):
+        self.listeners.remove(listener)
+
     def bring_to_front(self):
         self.front = True
 
@@ -68,7 +79,7 @@ class FakePage:
         self.closed = True
 
 
-def test_download_drives_extension_hook_in_suno_tab(monkeypatch):
+def test_download_drives_extension_hook_in_suno_tab(capsys):
     suno = FakePage()
     extension = FakePage("chrome-extension://ext-id/library.html")
     context = SimpleNamespace(pages=[suno, extension], service_workers=[], new_page=MagicMock())
@@ -96,6 +107,9 @@ def test_download_drives_extension_hook_in_suno_tab(monkeypatch):
     assert author.config.browser.engine == "chrome"
     assert suno.front
     assert not extension.closed
+    printed = capsys.readouterr()
+    assert (printed.out, printed.err) == ("", "Continuing in 30 seconds…\n")
+    assert extension.listeners == []
 
 
 @pytest.fixture
@@ -249,3 +263,10 @@ def test_unreadable_subfolder_is_reported_and_the_rest_is_scanned(music, capsys)
         locked.chmod(0o700)
     captured = capsys.readouterr()
     assert json.loads(captured.out)["clip_ids"] == [CLIP] and ".Trashes" in captured.err
+
+
+def test_extension_errors_are_shown_without_wrappers():
+    shown = bridge._plain_message
+    assert shown(RuntimeError("Page.evaluate: Error: No session.\n    at x")) == "No session."
+    assert shown(RuntimeError("Page.evaluate: RateLimitError: Slow down.\n    at x")) == "Slow down."
+    assert shown(OSError()) == "OSError"

@@ -9,6 +9,10 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-31
+
+- A download batch now pauses when Suno rate-limits it, then retries the same song with a fresh license. If Suno still refuses after three pauses, the batch stops asking, and the remaining songs stay selected. `sunatra-cli download` waits in the same way, and the command line now reports each pause. The Chrome extension is version 2.3.1.
+
 ## [4.1.0] - 2026-12-31
 
 - Rebuilt the desktop window. It opens on `Music/Suno`, scans it, loads the newest library export from that folder or Downloads, and shows what is on disk and missing. One suggested next step replaces the grid of nine buttons; the rest moved to menus. Untitled songs show their first sung line.

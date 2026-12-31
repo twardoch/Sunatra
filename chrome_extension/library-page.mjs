@@ -7,6 +7,7 @@ import {
 	songName,
 } from "./library.mjs";
 import { openSunoDownload } from "./download.mjs";
+import { pauseMessage, RateLimitError } from "./patience.mjs";
 import { fetchLicense } from "./suno-tab.mjs";
 import { decryptMedia, sniffExtension, unwrapLicense } from "./crypto.mjs";
 import { encodeMp3 } from "./audio.mjs";
@@ -233,6 +234,8 @@ async function license(clip) {
 	});
 	if (!result)
 		throw new Error("The Suno tab did not answer. Reload it and try again.");
+	if (result.rate_limited)
+		throw new RateLimitError(result.error, result.retry_after);
 	if (result.error) throw new Error(result.error);
 	return result;
 }
@@ -303,11 +306,14 @@ async function rememberDownloads(ids) {
 	});
 }
 
+/** sunatra-cli prints this page's console.info messages while it waits. */
+const announcePause = (seconds) => console.info(pauseMessage(seconds));
+
 globalThis.sunatraDownload = async (options) => {
 	const result = await downloadClipById(
 		options?.id,
 		{ format: options?.format, folder: options?.folder },
-		transferDeps,
+		{ ...transferDeps, onWait: announcePause },
 	);
 	await rememberDownloads([result.id]);
 	return result;
@@ -401,7 +407,8 @@ async function runScan() {
 						status.textContent = `Scanning · page ${page} · ${count} unique songs`;
 					},
 					(pause) => {
-						status.textContent = `Suno asked for a pause. Continuing in ${pause} seconds…`;
+						status.textContent = pauseMessage(pause);
+						announcePause(pause);
 					},
 				);
 				await chrome.storage.local.set({ library: completed });

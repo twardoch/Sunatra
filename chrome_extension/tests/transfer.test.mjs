@@ -1,6 +1,7 @@
 // this_file: chrome_extension/tests/transfer.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RateLimitError } from "../patience.mjs";
 import { fetchMedia, runBatch, waitForDownload } from "../transfer.mjs";
 
 const one = {
@@ -102,6 +103,54 @@ test("a failure is reported and the rest of the batch carries on", async () => {
 	);
 });
 
+test("a rate-limited song pauses, then the batch continues with it", async () => {
+	const waits = [];
+	const statuses = [];
+	const licensed = [];
+	const { saved, ...stubs } = deps({ wait: async (s) => waits.push(s) });
+	const license = stubs.license;
+	stubs.license = async (clip) => {
+		licensed.push(clip.id);
+		if (licensed.length === 1) throw new RateLimitError("slow down", 45);
+		return license(clip);
+	};
+	const result = await runBatch([one, two], { format: "original" }, stubs, {
+		begin: () => ({ status: (message) => statuses.push(message) }),
+	});
+	assert.deepEqual(waits, [45]);
+	assert.deepEqual(licensed, [one.id, one.id, two.id]);
+	assert.equal(saved.length, 2);
+	assert.deepEqual(result.failed, []);
+	assert.ok(statuses.some((message) => /Continuing in 45 seconds/.test(message)));
+});
+
+test("a batch stops asking once Suno keeps refusing", async () => {
+	const waits = [];
+	const licensed = [];
+	const reasons = [];
+	const settled = [];
+	const { saved, ...stubs } = deps({
+		wait: async (s) => waits.push(s),
+		license: async (clip) => {
+			licensed.push(clip.id);
+			throw new RateLimitError("Suno rate-limited the download.");
+		},
+	});
+	const result = await runBatch([one, two], { format: "original" }, stubs, {
+		begin: () => ({ status() {}, fail: (message) => reasons.push(message) }),
+		settled: (clip) => settled.push(clip.id),
+	});
+	assert.deepEqual(waits, [30, 60, 120]);
+	assert.deepEqual(licensed, [one.id, one.id, one.id, one.id]);
+	assert.deepEqual(
+		result.failed.map((entry) => entry.clip.id),
+		[one.id, two.id],
+	);
+	assert.match(reasons[1], /Not started/);
+	assert.deepEqual(settled, [one.id, two.id]);
+	assert.equal(saved.length, 0);
+});
+
 test("MP3 output is encoded, tagged by the caller and saved as audio/mpeg", async () => {
 	const { saved, ...stubs } = deps();
 	const result = await runBatch(
@@ -184,6 +233,11 @@ test("media fetching rejects non-media responses, empty bodies and short reads",
 	await assert.rejects(
 		fetchMedia("https://cdn1.suno.ai/a.m4a", () => {}),
 		/HTTP 403/,
+	);
+	current = () => respond("slow down", { "retry-after": "45" }, 429);
+	await assert.rejects(
+		fetchMedia("https://cdn1.suno.ai/a.m4a", () => {}),
+		(error) => error instanceof RateLimitError && error.retryAfter === 45,
 	);
 	await assert.rejects(
 		fetchMedia("http://cdn1.suno.ai/a.m4a", () => {}),
